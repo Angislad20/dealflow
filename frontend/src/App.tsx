@@ -1,19 +1,11 @@
+import { Router } from "@solidjs/router";
 import type { Component } from "solid-js";
 
+import { AppLayout } from "./app/layouts/AppLayout";
+import { appRoutes } from "./app/routes";
+
 export const App: Component = () => {
-  return (
-    <main class="flex min-h-screen items-center justify-center bg-bg px-6 text-text">
-      <div class="max-w-md rounded-sm border border-border bg-surface p-8">
-        <p class="text-xs font-semibold tracking-[0.2em] text-accent uppercase">
-          Private Equity Intelligence
-        </p>
-        <h1 class="mt-2 text-2xl font-semibold tracking-tight">DEALFLOW</h1>
-        <p class="mt-2 text-sm text-text-muted">
-          Investment Screening &amp; Opportunity Intelligence Platform.
-        </p>
-      </div>
-    </main>
-  );
+  return <Router root={AppLayout}>{appRoutes}</Router>;
 };
 
 export default App;

@@ -1,0 +1,80 @@
+import { Navigate, type RouteDefinition } from "@solidjs/router";
+
+import { CompaniesPage, CompanyDetailPage } from "../../features/companies/CompaniesPage";
+import { DashboardPage } from "../../features/dashboard/DashboardPage";
+import { IntelligencePage } from "../../features/intelligence/IntelligencePage";
+import { PipelinePage } from "../../features/pipeline/PipelinePage";
+import { RankingsComparePage, RankingsPage } from "../../features/rankings/RankingsPage";
+import {
+  ScreeningDetailPage,
+  ScreeningHistoryPage,
+  ScreeningPage,
+} from "../../features/screening/ScreeningPage";
+import {
+  DataSourcesPage,
+  PreferencesPage,
+  ThesesPage,
+} from "../../features/settings/SettingsPages";
+
+export const appRoutes: RouteDefinition[] = [
+  {
+    path: "/",
+    component: () => <Navigate href="/dashboard" />,
+  },
+  {
+    path: "/dashboard",
+    component: DashboardPage,
+  },
+  {
+    path: "/companies",
+    component: CompaniesPage,
+  },
+  {
+    path: "/companies/:id",
+    component: CompanyDetailPage,
+  },
+  {
+    path: "/screening",
+    component: ScreeningPage,
+  },
+  {
+    path: "/screening/history",
+    component: ScreeningHistoryPage,
+  },
+  {
+    path: "/screening/:id",
+    component: ScreeningDetailPage,
+  },
+  {
+    path: "/rankings",
+    component: RankingsPage,
+  },
+  {
+    path: "/rankings/compare",
+    component: RankingsComparePage,
+  },
+  {
+    path: "/intelligence",
+    component: IntelligencePage,
+  },
+  {
+    path: "/pipeline",
+    component: PipelinePage,
+  },
+  {
+    path: "/settings/theses",
+    component: ThesesPage,
+  },
+  {
+    path: "/settings/data-sources",
+    component: DataSourcesPage,
+  },
+  {
+    path: "/settings/preferences",
+    component: PreferencesPage,
+  },
+  {
+    path: "*404",
+    component: () => <Navigate href="/dashboard" />,
+  },
+];
