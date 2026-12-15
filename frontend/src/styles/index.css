@@ -1,1 +1,95 @@
 @import "tailwindcss";
+
+:root {
+  /* Brand palette — Charcoal & Champagne */
+  --df-charcoal: #242424;
+  --df-champagne: #b8a17e;
+  --df-champagne-hover: #a58d68;
+  --df-warm-ivory: #f4f1eb;
+  --df-white: #ffffff;
+  --df-warm-grey: #77736d;
+  --df-dark-surface: #383633;
+
+  /* Semantic tokens — Light theme */
+  --df-bg: var(--df-warm-ivory);
+  --df-surface: var(--df-white);
+  --df-surface-subtle: #ebe7df;
+  --df-border: rgba(36, 36, 36, 0.12);
+  --df-border-strong: rgba(36, 36, 36, 0.22);
+  --df-text: var(--df-charcoal);
+  --df-text-muted: var(--df-warm-grey);
+  --df-accent: var(--df-champagne);
+  --df-accent-hover: var(--df-champagne-hover);
+  --df-sidebar-bg: var(--df-charcoal);
+  --df-sidebar-text: #f4f1eb;
+  --df-sidebar-muted: #a6a199;
+  --df-sidebar-surface: var(--df-dark-surface);
+
+  /* Functional colors — kept distinct for financial readability */
+  --df-success: #1f6f50;
+  --df-success-soft: rgba(31, 111, 80, 0.12);
+  --df-warning: #a66a1f;
+  --df-warning-soft: rgba(166, 106, 31, 0.12);
+  --df-danger: #a63a3a;
+  --df-danger-soft: rgba(166, 58, 58, 0.12);
+}
+
+.dark {
+  --df-bg: #1c1b1a;
+  --df-surface: #242424;
+  --df-surface-subtle: var(--df-dark-surface);
+  --df-border: rgba(244, 241, 235, 0.12);
+  --df-border-strong: rgba(244, 241, 235, 0.22);
+  --df-text: #f4f1eb;
+  --df-text-muted: #a6a199;
+  --df-accent: var(--df-champagne);
+  --df-accent-hover: #c7b292;
+  --df-sidebar-bg: #181716;
+  --df-sidebar-text: #f4f1eb;
+  --df-sidebar-muted: #8f8a82;
+  --df-sidebar-surface: #2a2927;
+
+  --df-success: #4fa882;
+  --df-success-soft: rgba(79, 168, 130, 0.16);
+  --df-warning: #d99b43;
+  --df-warning-soft: rgba(217, 155, 67, 0.16);
+  --df-danger: #dc6b6b;
+  --df-danger-soft: rgba(220, 107, 107, 0.16);
+}
+
+@theme inline {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+
+  --color-bg: var(--df-bg);
+  --color-surface: var(--df-surface);
+  --color-surface-subtle: var(--df-surface-subtle);
+  --color-border: var(--df-border);
+  --color-border-strong: var(--df-border-strong);
+  --color-text: var(--df-text);
+  --color-text-muted: var(--df-text-muted);
+  --color-accent: var(--df-accent);
+  --color-accent-hover: var(--df-accent-hover);
+  --color-sidebar-bg: var(--df-sidebar-bg);
+  --color-sidebar-text: var(--df-sidebar-text);
+  --color-sidebar-muted: var(--df-sidebar-muted);
+  --color-sidebar-surface: var(--df-sidebar-surface);
+
+  --color-success: var(--df-success);
+  --color-success-soft: var(--df-success-soft);
+  --color-warning: var(--df-warning);
+  --color-warning-soft: var(--df-warning-soft);
+  --color-danger: var(--df-danger);
+  --color-danger-soft: var(--df-danger-soft);
+}
+
+@layer base {
+  body {
+    background-color: var(--df-bg);
+    color: var(--df-text);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
