@@ -7,6 +7,15 @@ export default defineConfig(({ mode }) => ({
   server: {
     port: 5173,
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          echarts: ["echarts/core", "echarts/charts", "echarts/components", "echarts/renderers"],
+        },
+      },
+    },
+  },
   test: {
     environment: "jsdom",
     globals: true,

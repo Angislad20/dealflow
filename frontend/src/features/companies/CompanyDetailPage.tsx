@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/solid-query";
 import { ArrowLeft, Check, Kanban, Plus, Sparkles } from "lucide-solid";
 import { For, Match, Show, Switch, createSignal } from "solid-js";
 
+import { FinancialHistoryChart } from "../../components/charts/FinancialHistoryChart";
 import { PageShell } from "../../components/navigation/PageShell";
 import { Badge, Button, Card, Input, type BadgeVariant } from "../../components/ui";
 import { t, type TranslationKey } from "../../i18n/translations";
@@ -321,6 +322,14 @@ export function CompanyDetailPage() {
 
               <Match when={activeTab() === "financials"}>
                 <div class="space-y-4">
+                  <Show when={company().financial_records.length >= 2}>
+                    <Card
+                      title="Évolution financière"
+                      subtitle="Chiffre d'affaires, EBITDA et marge EBITDA (%) convertis dans la devise d'affichage"
+                    >
+                      <FinancialHistoryChart records={company().financial_records} />
+                    </Card>
+                  </Show>
                   <Card
                     title="Historique financier"
                     subtitle="Une cellule affichant « — » indique une donnée absente (jamais assimilée à zéro)."
