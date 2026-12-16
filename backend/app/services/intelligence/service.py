@@ -1,4 +1,5 @@
 import json
+import logging
 import uuid
 from decimal import Decimal
 from typing import Any
@@ -16,6 +17,8 @@ from app.schemas.intelligence import (
     SourceCitation,
 )
 from app.services.intelligence.provider import LLMProvider, get_live_llm_provider
+
+logger = logging.getLogger(__name__)
 
 COUNTRY_NAMES = {"CI": "Côte d'Ivoire", "SN": "Sénégal", "GH": "Ghana"}
 SECTOR_NAMES = {
@@ -253,9 +256,8 @@ class IntelligenceService:
                     }
                     provider_name = llm_res.provider_name
                     model_name = llm_res.model_name
-            except Exception:
-                # Fallback to deterministic grounded synthesis if external LLM fails
-                pass
+            except Exception as exc:
+                logger.warning("LLM analyze fallback triggered: %s", type(exc).__name__)
 
         record = AIAnalysis(
             company_id=company.id,
@@ -353,14 +355,20 @@ class IntelligenceService:
                     provider_name=llm_res.provider_name,
                     model_name=llm_res.model_name,
                 )
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("LLM chat fallback triggered (%s): %s", type(exc).__name__, exc)
 
+        fallback_note = (
+            "Le fournisseur LLM configuré n'a pas répondu (vérifiez les logs backend, "
+            "le nom du modèle ou le quota)."
+            if provider is not None
+            else "Configurez LLM_API_KEY côté backend pour activer un LLM en direct."
+        )
         fallback_answer = (
             f"Synthèse basée exclusivement sur les données disponibles pour votre question "
             f"« {payload.question} » :\n\n"
             + ("\n".join(context_lines) if context_lines else "Aucune donnée enregistrée.")
-            + "\n\nNote : configurez LLM_API_KEY côté backend pour activer un LLM en direct."
+            + f"\n\nNote : {fallback_note}"
         )
         return ChatResponse(
             answer=fallback_answer,
