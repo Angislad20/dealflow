@@ -6,6 +6,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.models.enums import Sector
+from app.services.scoring.engine import ReliabilityLevel, compute_reliability
 
 
 class ThesisBase(BaseModel):
@@ -134,6 +135,19 @@ class ScreeningResultRead(BaseModel):
     strengths: list[str]
     weaknesses: list[str]
     missing_data: list[str]
+    reliability_level: ReliabilityLevel = "low"
+    evaluated_pillars: int = 0
+
+    @model_validator(mode="after")
+    def populate_reliability(self) -> "ScreeningResultRead":
+        self.reliability_level, self.evaluated_pillars = compute_reliability(
+            data_completeness=self.data_completeness,
+            financial_score=self.financial_score,
+            operational_score=self.operational_score,
+            strategic_score=self.strategic_score,
+            risk_score=self.risk_score,
+        )
+        return self
 
 
 class ScreeningRunSummary(BaseModel):
@@ -167,3 +181,16 @@ class CompanyScreeningHistoryItem(BaseModel):
     strategic_score: Decimal | None
     risk_score: Decimal | None
     data_completeness: Decimal
+    reliability_level: ReliabilityLevel = "low"
+    evaluated_pillars: int = 0
+
+    @model_validator(mode="after")
+    def populate_reliability(self) -> "CompanyScreeningHistoryItem":
+        self.reliability_level, self.evaluated_pillars = compute_reliability(
+            data_completeness=self.data_completeness,
+            financial_score=self.financial_score,
+            operational_score=self.operational_score,
+            strategic_score=self.strategic_score,
+            risk_score=self.risk_score,
+        )
+        return self

@@ -4,13 +4,19 @@ import { For, Show, createEffect, createSignal } from "solid-js";
 
 import { Badge, Button, Input } from "../../components/ui";
 import type { Sector } from "../../services/companies";
-import { COUNTRY_OPTIONS, SECTOR_OPTIONS } from "../../services/format";
+import {
+  COUNTRY_OPTIONS,
+  SECTOR_OPTIONS,
+  formatCountry,
+  formatSector,
+} from "../../services/format";
 import {
   createThesis,
   updateThesis,
   type InvestmentThesis,
   type ThesisPayload,
 } from "../../services/screenings";
+import { locale } from "../../stores/preferences";
 
 export interface ThesisFormModalProps {
   open: boolean;
@@ -20,6 +26,7 @@ export interface ThesisFormModalProps {
 
 export function ThesisFormModal(props: ThesisFormModalProps) {
   const queryClient = useQueryClient();
+  const isEn = () => locale() === "en";
 
   const [name, setName] = createSignal("");
   const [description, setDescription] = createSignal("");
@@ -113,11 +120,15 @@ export function ThesisFormModal(props: ThesisFormModalProps) {
     setError(null);
 
     if (!name().trim()) {
-      setError("Le nom de la thèse est obligatoire.");
+      setError(isEn() ? "Thesis name is required." : "Le nom de la thèse est obligatoire.");
       return;
     }
     if (weightTotal() !== 100) {
-      setError(`La somme des pondérations doit être égale à 100 % (actuel : ${weightTotal()} %).`);
+      setError(
+        isEn()
+          ? `Scoring weights must sum to 100% (currently ${weightTotal()}%).`
+          : `La somme des pondérations doit être égale à 100 % (actuel : ${weightTotal()} %).`,
+      );
       return;
     }
 
@@ -151,14 +162,18 @@ export function ThesisFormModal(props: ThesisFormModalProps) {
           <div class="flex items-center justify-between border-b border-border px-5 py-3.5">
             <h3 id="thesis-modal-title" class="text-sm font-semibold text-text">
               {props.editing
-                ? "Modifier la thèse d'investissement"
-                : "Nouvelle thèse d'investissement"}
+                ? isEn()
+                  ? "Edit investment thesis"
+                  : "Modifier la thèse d'investissement"
+                : isEn()
+                  ? "New investment thesis"
+                  : "Nouvelle thèse d'investissement"}
             </h3>
             <button
               type="button"
               onClick={() => props.onClose()}
               class="rounded-sm p-1 text-text-muted hover:bg-surface-subtle hover:text-text"
-              aria-label="Fermer la fenêtre"
+              aria-label={isEn() ? "Close dialog" : "Fermer la fenêtre"}
             >
               <X size={16} />
             </button>
@@ -172,8 +187,12 @@ export function ThesisFormModal(props: ThesisFormModalProps) {
             </Show>
 
             <Input
-              label="Nom de la thèse *"
-              placeholder="ex. Croissance Mid-Market Afrique de l'Ouest"
+              label={isEn() ? "Thesis name *" : "Nom de la thèse *"}
+              placeholder={
+                isEn()
+                  ? "e.g. West Africa Mid-Market Growth"
+                  : "ex. Croissance Mid-Market Afrique de l'Ouest"
+              }
               value={name()}
               onInput={(e) => setName(e.currentTarget.value)}
               required
@@ -188,13 +207,19 @@ export function ThesisFormModal(props: ThesisFormModalProps) {
                 rows={2}
                 value={description()}
                 onInput={(e) => setDescription(e.currentTarget.value)}
-                placeholder="Stratégie d'investissement, ticket cible et horizon..."
+                placeholder={
+                  isEn()
+                    ? "Investment strategy, target ticket size, and horizon..."
+                    : "Stratégie d'investissement, ticket cible et horizon..."
+                }
                 class="w-full rounded-sm border border-border-strong bg-surface px-3 py-2 text-sm text-text focus:border-accent focus:outline-none"
               />
             </div>
 
             <div>
-              <p class="mb-2 text-xs font-medium text-text">Périmètre géographique</p>
+              <p class="mb-2 text-xs font-medium text-text">
+                {isEn() ? "Geographic scope" : "Périmètre géographique"}
+              </p>
               <div class="flex flex-wrap gap-2">
                 <For each={COUNTRY_OPTIONS}>
                   {(item) => {
@@ -209,7 +234,7 @@ export function ThesisFormModal(props: ThesisFormModalProps) {
                             : "border-border-strong bg-surface text-text-muted hover:text-text"
                         }`}
                       >
-                        {item.label} ({item.code})
+                        {formatCountry(item.code)} ({item.code})
                       </button>
                     );
                   }}
@@ -219,7 +244,9 @@ export function ThesisFormModal(props: ThesisFormModalProps) {
 
             <div>
               <p class="mb-2 text-xs font-medium text-text">
-                Secteurs prioritaires (laisser vide pour tous les secteurs)
+                {isEn()
+                  ? "Priority sectors (leave empty for all sectors)"
+                  : "Secteurs prioritaires (laisser vide pour tous les secteurs)"}
               </p>
               <div class="flex flex-wrap gap-2">
                 <For each={SECTOR_OPTIONS}>
@@ -235,7 +262,7 @@ export function ThesisFormModal(props: ThesisFormModalProps) {
                             : "border-border-strong bg-surface text-text-muted hover:text-text"
                         }`}
                       >
-                        {item.label}
+                        {formatSector(item.value)}
                       </button>
                     );
                   }}
@@ -245,45 +272,47 @@ export function ThesisFormModal(props: ThesisFormModalProps) {
 
             <div class="border-t border-border pt-4">
               <p class="mb-3 text-xs font-semibold tracking-wider text-text-muted uppercase">
-                Critères financiers &amp; opérationnels
+                {isEn()
+                  ? "Financial & operational criteria"
+                  : "Critères financiers & opérationnels"}
               </p>
               <div class="grid gap-3 sm:grid-cols-3">
                 <Input
-                  label="CA minimal (USD)"
+                  label={isEn() ? "Min revenue (USD)" : "CA minimal (USD)"}
                   type="number"
                   step="any"
                   value={minRevenue()}
                   onInput={(e) => setMinRevenue(e.currentTarget.value)}
                 />
                 <Input
-                  label="Marge EBITDA min (%)"
+                  label={isEn() ? "Min EBITDA margin (%)" : "Marge EBITDA min (%)"}
                   type="number"
                   step="any"
                   value={minEbitdaMargin()}
                   onInput={(e) => setMinEbitdaMargin(e.currentTarget.value)}
                 />
                 <Input
-                  label="Croissance CA min (%)"
+                  label={isEn() ? "Min revenue growth (%)" : "Croissance CA min (%)"}
                   type="number"
                   step="any"
                   value={minRevenueGrowth()}
                   onInput={(e) => setMinRevenueGrowth(e.currentTarget.value)}
                 />
                 <Input
-                  label="Dette / EBITDA max (x)"
+                  label={isEn() ? "Max Debt / EBITDA (x)" : "Dette / EBITDA max (x)"}
                   type="number"
                   step="any"
                   value={maxDebtToEbitda()}
                   onInput={(e) => setMaxDebtToEbitda(e.currentTarget.value)}
                 />
                 <Input
-                  label="Effectif minimal"
+                  label={isEn() ? "Min employees" : "Effectif minimal"}
                   type="number"
                   value={minEmployees()}
                   onInput={(e) => setMinEmployees(e.currentTarget.value)}
                 />
                 <Input
-                  label="Ancienneté min (ans)"
+                  label={isEn() ? "Min years operating" : "Ancienneté min (ans)"}
                   type="number"
                   value={minYearsOperating()}
                   onInput={(e) => setMinYearsOperating(e.currentTarget.value)}
@@ -294,7 +323,7 @@ export function ThesisFormModal(props: ThesisFormModalProps) {
             <div class="border-t border-border pt-4">
               <div class="mb-3 flex items-center justify-between">
                 <p class="text-xs font-semibold tracking-wider text-text-muted uppercase">
-                  Pondérations du scoring
+                  {isEn() ? "Scoring pillar weights" : "Pondérations du scoring"}
                 </p>
                 <Badge variant={weightTotal() === 100 ? "success" : "danger"}>
                   Total : {weightTotal()} %
@@ -302,7 +331,7 @@ export function ThesisFormModal(props: ThesisFormModalProps) {
               </div>
               <div class="grid gap-3 sm:grid-cols-4">
                 <Input
-                  label="Financier (%)"
+                  label={isEn() ? "Financial (%)" : "Financier (%)"}
                   type="number"
                   min="0"
                   max="100"
@@ -310,7 +339,7 @@ export function ThesisFormModal(props: ThesisFormModalProps) {
                   onInput={(e) => setWeightFinancial(e.currentTarget.value)}
                 />
                 <Input
-                  label="Opérationnel (%)"
+                  label={isEn() ? "Operational (%)" : "Opérationnel (%)"}
                   type="number"
                   min="0"
                   max="100"
@@ -318,7 +347,7 @@ export function ThesisFormModal(props: ThesisFormModalProps) {
                   onInput={(e) => setWeightOperational(e.currentTarget.value)}
                 />
                 <Input
-                  label="Stratégique (%)"
+                  label={isEn() ? "Strategic (%)" : "Stratégique (%)"}
                   type="number"
                   min="0"
                   max="100"
@@ -326,7 +355,7 @@ export function ThesisFormModal(props: ThesisFormModalProps) {
                   onInput={(e) => setWeightStrategic(e.currentTarget.value)}
                 />
                 <Input
-                  label="Risque (%)"
+                  label={isEn() ? "Risk (%)" : "Risque (%)"}
                   type="number"
                   min="0"
                   max="100"
@@ -338,14 +367,20 @@ export function ThesisFormModal(props: ThesisFormModalProps) {
 
             <div class="flex justify-end gap-2 border-t border-border pt-4">
               <Button variant="secondary" onClick={() => props.onClose()}>
-                Annuler
+                {isEn() ? "Cancel" : "Annuler"}
               </Button>
               <Button type="submit" disabled={mutation.isPending || weightTotal() !== 100}>
                 {mutation.isPending
-                  ? "Enregistrement..."
+                  ? isEn()
+                    ? "Saving..."
+                    : "Enregistrement..."
                   : props.editing
-                    ? "Enregistrer"
-                    : "Créer la thèse"}
+                    ? isEn()
+                      ? "Save"
+                      : "Enregistrer"
+                    : isEn()
+                      ? "Create thesis"
+                      : "Créer la thèse"}
               </Button>
             </div>
           </form>

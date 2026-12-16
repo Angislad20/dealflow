@@ -45,8 +45,9 @@ def _build_sources(
     records: list[FinancialRecord],
     document_title: str | None = None,
 ) -> list[SourceCitation]:
-    sources = [
+    sources: list[SourceCitation] = [
         SourceCitation(
+            id="S1",
             label=f"Fiche entreprise — {company.name}",
             source_type=company.source_type,
             reference=f"{company.source_name} ({company.validation_status})",
@@ -55,6 +56,7 @@ def _build_sources(
     for rec in records[:3]:
         sources.append(
             SourceCitation(
+                id=f"S{len(sources) + 1}",
                 label=f"États financiers {rec.fiscal_year}",
                 source_type=rec.source_type,
                 reference=f"{rec.source_name} · Devise {rec.currency}",
@@ -63,6 +65,7 @@ def _build_sources(
     if document_title:
         sources.append(
             SourceCitation(
+                id=f"S{len(sources) + 1}",
                 label=f"Document analysé — {document_title}",
                 source_type="document",
                 reference=document_title,
@@ -76,11 +79,18 @@ def _grounded_analysis_payload(
     records: list[FinancialRecord],
     document_title: str | None,
     document_excerpt: str | None,
+    sources: list[SourceCitation],
 ) -> dict[str, Any]:
     country = COUNTRY_NAMES.get(company.country.upper(), company.country.upper())
     sector = SECTOR_NAMES.get(company.sector, company.sector)
     latest = records[0] if records else None
     previous = records[1] if len(records) >= 2 else None
+
+    profile_tag = f"[{sources[0].id}]" if sources else ""
+    latest_fin_tag = f"[{sources[1].id}]" if latest and len(sources) > 1 else ""
+    prev_fin_tag = f"[{sources[2].id}]" if previous and len(sources) > 2 else ""
+    doc_source = next((s for s in sources if s.source_type == "document"), None)
+    doc_tag = f"[{doc_source.id}]" if doc_source else ""
 
     rec_currency = latest.currency if latest else company.currency
     rev_str = _fmt_money(latest.revenue if latest else None, rec_currency)
@@ -100,25 +110,30 @@ def _grounded_analysis_payload(
             f"entre {previous.fiscal_year} et {latest.fiscal_year}"
         )
 
+    fin_ref = f" {latest_fin_tag}" if latest_fin_tag else ""
+    growth_ref = f" {latest_fin_tag}{prev_fin_tag}" if latest_fin_tag and prev_fin_tag else fin_ref
+
     summary_parts = [
-        f"{company.name} opère dans le secteur {sector} en {country}",
-        f"avec un CA récent de {rev_str}, un EBITDA de {ebitda_str} ({margin_note}).",
+        f"{company.name} opère dans le secteur {sector} en {country} {profile_tag}",
+        f"avec un CA récent de {rev_str}, un EBITDA de {ebitda_str} ({margin_note}){fin_ref}.",
     ]
     if growth_note:
-        summary_parts.append(f"La trajectoire montre une {growth_note}.")
+        summary_parts.append(f"La trajectoire montre une {growth_note}{growth_ref}.")
     if document_title:
         summary_parts.append(
-            f"L'extrait documentaire « {document_title} » a été intégré à l'analyse."
+            f"L'extrait documentaire « {document_title} » a été intégré à l'analyse {doc_tag}."
         )
 
     opportunities = [
-        f"Consolidation de la position régionale ({sector}) en {country} et Afrique de l'Ouest.",
+        f"Consolidation de la position régionale ({sector}) en {country} {profile_tag}.",
     ]
     if growth_note:
-        opportunities.append(f"Poursuite de la dynamique de croissance observée ({growth_note}).")
+        opportunities.append(
+            f"Poursuite de la dynamique de croissance observée ({growth_note}){growth_ref}."
+        )
     if margin_val is not None and margin_val >= Decimal("20"):
         opportunities.append(
-            "Capacité d'autofinancement élevée permettant une expansion capex ou M&A."
+            f"Capacité d'autofinancement élevée ({margin_note}) permettant une expansion{fin_ref}."
         )
 
     risks: list[str] = []
@@ -126,35 +141,44 @@ def _grounded_analysis_payload(
         leverage = latest.total_debt / latest.ebitda
         if leverage > Decimal("3"):
             risks.append(
-                f"Levier financier élevé ({leverage:.2f}x EBITDA) à encadrer en structuration."
+                f"Levier financier élevé ({leverage:.2f}x EBITDA) "
+                f"à encadrer en structuration{fin_ref}."
             )
     if company.validation_status != "verified":
         risks.append(
-            f"Statut de validation des données « {company.validation_status} » : audit requis."
+            f"Statut de validation des données « {company.validation_status} » : "
+            f"audit requis {profile_tag}."
         )
     if not latest or latest.net_income is None or latest.ebitda is None:
-        risks.append("Certaines métriques financières restent manquantes et nécessitent une revue.")
+        risks.append(
+            f"Certaines métriques financières restent manquantes et nécessitent une revue{fin_ref}."
+        )
     if not risks:
         risks.append(
-            "Exposition macroéconomique régionale et dépendance aux clients/fournisseurs clés."
+            f"Exposition macroéconomique régionale et dépendance aux clients clés {profile_tag}."
         )
 
     signals = [
-        f"Base de données : {len(records)} exercice(s) financier(s) historisé(s).",
+        f"Base de données : {len(records)} exercice(s) financier(s) historisé(s){fin_ref}.",
     ]
     if company.employee_count is not None:
-        signals.append(f"Organisation structurée ({company.employee_count} collaborateurs).")
+        signals.append(
+            f"Organisation structurée ({company.employee_count} collaborateurs) {profile_tag}."
+        )
     if document_excerpt:
         excerpt_preview = document_excerpt.strip().replace("\n", " ")[:160]
-        signals.append(f"Extrait documentaire relevé : « {excerpt_preview}... »")
+        signals.append(f"Extrait documentaire relevé : « {excerpt_preview}... » {doc_tag}".strip())
 
     return {
         "summary": " ".join(summary_parts),
-        "business_model": company.description
-        or f"Acteur du secteur {sector} implanté en {country} (description détaillée à compléter).",
+        "business_model": (
+            f"{company.description} {profile_tag}"
+            if company.description
+            else f"Acteur du secteur {sector} implanté en {country} {profile_tag}."
+        ),
         "competitive_position": (
-            f"Positionnement dans le secteur {sector} ({country}) "
-            f"soutenu par {margin_note} sur le dernier exercice disponible."
+            f"Positionnement dans le secteur {sector} ({country}) {profile_tag} "
+            f"soutenu par {margin_note} sur le dernier exercice disponible{fin_ref}."
         ),
         "growth_opportunities": opportunities,
         "operational_risks": risks,
@@ -194,7 +218,7 @@ class IntelligenceService:
         provider_name = "grounded-engine"
         model_name = "dealflow-grounded-v1"
         structured = _grounded_analysis_payload(
-            company, records, payload.document_title, payload.document_excerpt
+            company, records, payload.document_title, payload.document_excerpt, sources
         )
 
         if provider is not None:
@@ -207,9 +231,12 @@ class IntelligenceService:
                 f"You are a senior Private Equity analyst. Respond ONLY in valid JSON "
                 f"{lang_instruction} with keys: summary, business_model, competitive_position, "
                 "growth_opportunities, operational_risks, strategic_signals. "
-                "NEVER invent any financial figure absent from the provided context."
+                "Cite the exact source IDs inline (e.g. [S1], [S2]) next to every financial "
+                "figure or key factual claim, using ONLY the provided source IDs. "
+                "NEVER invent any financial figure or source."
             )
             context = {
+                "sources": [s.model_dump() for s in sources],
                 "company": {
                     "name": company.name,
                     "country": company.country,
@@ -308,35 +335,45 @@ class IntelligenceService:
                     company.financial_records, key=lambda r: r.fiscal_year, reverse=True
                 )
                 citations = _build_sources(company, records)
-                latest = records[0] if records else None
-                rec_currency = latest.currency if latest else company.currency
                 context_lines.append(
-                    f"Entreprise : {company.name} ({company.country}, {company.sector}). "
-                    f"CA : {_fmt_money(latest.revenue if latest else None, rec_currency)}, "
-                    f"EBITDA : {_fmt_money(latest.ebitda if latest else None, rec_currency)}, "
-                    f"Dette : {_fmt_money(latest.total_debt if latest else None, rec_currency)}"
-                    "."
+                    f"[S1] Entreprise : {company.name} ({company.country}, {company.sector}), "
+                    f"statut {company.validation_status}."
                 )
                 if company.description:
-                    context_lines.append(f"Activité : {company.description}")
+                    context_lines.append(f"[S1] Activité : {company.description}")
+                for idx, rec in enumerate(records[:3], start=2):
+                    context_lines.append(
+                        f"[S{idx}] Exercice {rec.fiscal_year} ({rec.currency}) : "
+                        f"CA {_fmt_money(rec.revenue, rec.currency)}, "
+                        f"EBITDA {_fmt_money(rec.ebitda, rec.currency)}, "
+                        f"Résultat net {_fmt_money(rec.net_income, rec.currency)}, "
+                        f"Dette {_fmt_money(rec.total_debt, rec.currency)}."
+                    )
         else:
             stmt = select(Company).options(selectinload(Company.financial_records)).limit(15)
             companies = list((await session.execute(stmt)).scalars().all())
-            citations.append(
-                SourceCitation(
-                    label=f"Base DEALFLOW ({len(companies)} entreprises)",
-                    source_type="database",
-                    reference="Univers d'entreprises enregistré",
-                )
-            )
-            for comp in companies:
+            for idx, comp in enumerate(companies, start=1):
                 recs = sorted(comp.financial_records, key=lambda r: r.fiscal_year, reverse=True)
                 latest = recs[0] if recs else None
                 rec_currency = latest.currency if latest else comp.currency
+                source_id = f"S{idx}"
+                citations.append(
+                    SourceCitation(
+                        id=source_id,
+                        label=f"{comp.name} ({comp.country})",
+                        source_type=comp.source_type,
+                        reference=(
+                            f"Exercice {latest.fiscal_year} · {latest.source_name}"
+                            if latest
+                            else comp.source_name
+                        ),
+                    )
+                )
                 context_lines.append(
-                    f"- {comp.name} ({comp.country}, {comp.sector}) : "
+                    f"[{source_id}] {comp.name} ({comp.country}, {comp.sector}) : "
                     f"CA {_fmt_money(latest.revenue if latest else None, rec_currency)}, "
-                    f"EBITDA {_fmt_money(latest.ebitda if latest else None, rec_currency)}"
+                    f"EBITDA {_fmt_money(latest.ebitda if latest else None, rec_currency)}, "
+                    f"Dette {_fmt_money(latest.total_debt if latest else None, rec_currency)}"
                 )
 
         provider = self._resolve_provider()
@@ -349,7 +386,8 @@ class IntelligenceService:
             system_prompt = (
                 f"You are the DEALFLOW investment assistant for Private Equity teams. "
                 f"Respond {lang_instruction}, grounded strictly in the provided context. "
-                "Never invent financial figures."
+                "Cite the corresponding source IDs inline (e.g. [S1], [S2]) next to every "
+                "financial figure or key factual claim. Never invent figures or sources."
             )
             try:
                 llm_res = await provider.complete(

@@ -12,6 +12,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Company, CompanyDocument
 from app.schemas.document import CompanyDocumentRead, ExtractedFinancialsProposal
+from app.services.documents.ocr import (
+    OCR_MARKER,
+    detect_extraction_method,
+    is_scanned_pdf,
+    ocr_pdf_bytes,
+)
 from app.services.intelligence.provider import get_live_llm_provider
 
 logger = logging.getLogger(__name__)
@@ -87,6 +93,18 @@ def _fallback_extract_financials(
         [r"(?:tr[ée]sorerie|cash)\s*[:\-]?\s*([0-9][0-9\s.,]*)"],
     )
     page_refs = sorted(set(re.findall(r"\[Page \d+\]", text)))[:5]
+    ocr_used = text.strip().startswith(OCR_MARKER)
+    scanned_unreadable = is_scanned_pdf(doc.page_count, text)
+
+    if scanned_unreadable:
+        notes = (
+            "PDF scanné détecté sans texte sélectionnable : configurez un fournisseur LLM "
+            "multimodal (LLM_API_KEY) pour activer l'OCR automatique, ou complétez les champs."
+        )
+    elif ocr_used:
+        notes = "Extraction via OCR Vision prête pour validation humaine avant enregistrement."
+    else:
+        notes = "Extraction automatique prête pour validation humaine avant enregistrement."
 
     return ExtractedFinancialsProposal(
         document_id=doc.id,
@@ -99,17 +117,16 @@ def _fallback_extract_financials(
         total_debt=total_debt,
         cash=cash,
         page_references=page_refs,
-        notes=(
-            "Extraction automatique prête pour validation humaine avant enregistrement."
-            if text
-            else "Aucun texte exploitable détecté dans ce PDF (document scanné ?)."
-        ),
-        provider_name="regex-extractor",
+        notes=notes,
+        provider_name="vision-ocr+regex" if ocr_used else "regex-extractor",
+        is_scanned=scanned_unreadable,
+        ocr_used=ocr_used,
     )
 
 
 def _to_document_read(doc: CompanyDocument) -> CompanyDocumentRead:
-    preview = doc.extracted_text.replace("\n", " ").strip()[:240]
+    method = detect_extraction_method(doc.page_count, doc.extracted_text)
+    preview = doc.extracted_text.replace(OCR_MARKER, "").replace("\n", " ").strip()[:240]
     return CompanyDocumentRead(
         id=doc.id,
         company_id=doc.company_id,
@@ -120,6 +137,8 @@ def _to_document_read(doc: CompanyDocument) -> CompanyDocumentRead:
         document_type=doc.document_type,
         fiscal_year=doc.fiscal_year,
         text_preview=preview,
+        is_scanned=(method == "ocr_required"),
+        extraction_method=method,
         created_at=doc.created_at,
     )
 
@@ -153,6 +172,11 @@ class DocumentService:
             return None
 
         page_count, extracted_text = extract_pdf_text(content)
+        if is_scanned_pdf(page_count, extracted_text):
+            ocr_text, _ = await ocr_pdf_bytes(content)
+            if ocr_text:
+                extracted_text = ocr_text
+
         doc_id = uuid.uuid4()
         target_dir = UPLOAD_ROOT / str(company_id)
         target_dir.mkdir(parents=True, exist_ok=True)
@@ -219,6 +243,16 @@ class DocumentService:
         ).scalar_one_or_none()
         default_currency = company.currency if company else "USD"
 
+        if is_scanned_pdf(doc.page_count, doc.extracted_text):
+            stored_path = Path(doc.storage_path)
+            if stored_path.exists():
+                ocr_text, _ = await ocr_pdf_bytes(stored_path.read_bytes())
+                if ocr_text:
+                    doc.extracted_text = ocr_text
+                    await session.commit()
+                    await session.refresh(doc)
+
+        ocr_used = doc.extracted_text.strip().startswith(OCR_MARKER)
         provider = get_live_llm_provider()
         if provider is not None and doc.extracted_text.strip():
             system_prompt = (
@@ -255,6 +289,8 @@ class DocumentService:
                         page_references=[str(p) for p in parsed.get("page_references", [])],
                         notes=str(parsed.get("notes") or "Extraction IA prête pour validation."),
                         provider_name=f"{llm_res.provider_name}/{llm_res.model_name}",
+                        is_scanned=False,
+                        ocr_used=ocr_used,
                     )
             except Exception as exc:
                 logger.warning("PDF LLM extraction fallback (%s): %s", type(exc).__name__, exc)

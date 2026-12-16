@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class SourceCitation(BaseModel):
+    id: str = ""
     label: str
     source_type: str
     reference: str

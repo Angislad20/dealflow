@@ -118,6 +118,15 @@ export const TRANSLATIONS = {
     "rank.back": "Retour aux classements",
     "rank.follow": "Suivre",
     "rank.added": "Ajouté",
+    "rank.reliability": "Fiabilité",
+    "rank.reliabilityAll": "Toute fiabilité",
+    "rank.reliabilityHigh": "Élevée",
+    "rank.reliabilityMedium": "Moyenne",
+    "rank.reliabilityLow": "Faible",
+    "rank.reliabilityMinMedium": "Fiabilité >= Moyenne",
+    "rank.reliabilityMinHigh": "Fiabilité Élevée",
+    "rank.reliabilityLowWarn":
+      "Score indicatif : données trop incomplètes ou pilier financier absent pour conclure sans vérification.",
 
     // Intelligence & Pipeline
     "ai.title": "Intelligence IA",
@@ -256,6 +265,15 @@ export const TRANSLATIONS = {
     "rank.back": "Back to rankings",
     "rank.follow": "Track",
     "rank.added": "Added",
+    "rank.reliability": "Reliability",
+    "rank.reliabilityAll": "Any reliability",
+    "rank.reliabilityHigh": "High",
+    "rank.reliabilityMedium": "Medium",
+    "rank.reliabilityLow": "Low",
+    "rank.reliabilityMinMedium": "Reliability >= Medium",
+    "rank.reliabilityMinHigh": "High reliability only",
+    "rank.reliabilityLowWarn":
+      "Indicative score: sparse data or missing financial pillar — verify before investment committee.",
 
     // Intelligence & Pipeline
     "ai.title": "AI Intelligence",

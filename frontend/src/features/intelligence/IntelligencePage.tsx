@@ -308,8 +308,11 @@ export function IntelligencePage() {
                     </p>
                     <div class="flex flex-wrap gap-1.5">
                       <For each={analysis().sources}>
-                        {(src) => (
+                        {(src, idx) => (
                           <Badge variant="neutral" title={src.reference}>
+                            <span class="mr-1 font-semibold text-accent">
+                              [{src.id || `S${idx() + 1}`}]
+                            </span>
                             {src.label}
                           </Badge>
                         )}
@@ -413,7 +416,14 @@ export function IntelligencePage() {
                       <Show when={msg.citations && msg.citations.length > 0}>
                         <div class="mt-2 flex flex-wrap gap-1 border-t border-border pt-2">
                           <For each={msg.citations}>
-                            {(cit) => <Badge variant="neutral">{cit.label}</Badge>}
+                            {(cit, idx) => (
+                              <Badge variant="neutral" title={cit.reference}>
+                                <span class="mr-1 font-semibold text-accent">
+                                  [{cit.id || `S${idx() + 1}`}]
+                                </span>
+                                {cit.label}
+                              </Badge>
+                            )}
                           </For>
                         </div>
                       </Show>

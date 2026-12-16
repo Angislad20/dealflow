@@ -38,7 +38,11 @@ async def test_analyze_company_and_chat_with_sources(async_client: AsyncClient) 
     analysis = analyze_resp.json()
     assert analysis["analysis_type"] == "document"
     assert "Lagune PayTech CI" in analysis["summary"]
-    assert len(analysis["sources"]) >= 2
+    assert "[S1]" in analysis["summary"]
+    assert "[S2]" in analysis["summary"]
+    assert len(analysis["sources"]) >= 3
+    assert analysis["sources"][0]["id"] == "S1"
+    assert analysis["sources"][1]["id"] == "S2"
     assert any("Rapport annuel 2025" in s["label"] for s in analysis["sources"])
 
     history = (await async_client.get(f"/api/v1/intelligence/company/{company['id']}")).json()
@@ -54,4 +58,7 @@ async def test_analyze_company_and_chat_with_sources(async_client: AsyncClient) 
     assert chat_resp.status_code == 200
     body = chat_resp.json()
     assert "18.4M USD" in body["answer"]
-    assert len(body["citations"]) >= 1
+    assert "[S2]" in body["answer"]
+    assert len(body["citations"]) >= 2
+    assert body["citations"][0]["id"] == "S1"
+    assert body["citations"][1]["id"] == "S2"

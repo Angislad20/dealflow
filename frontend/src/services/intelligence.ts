@@ -1,6 +1,7 @@
 import { apiFetch } from "./api";
 
 export interface SourceCitation {
+  id?: string;
   label: string;
   source_type: string;
   reference: string;

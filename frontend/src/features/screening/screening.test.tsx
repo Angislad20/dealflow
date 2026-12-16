@@ -57,6 +57,8 @@ const MOCK_RUN: ScreeningRunDetail = {
       strategic_score: "100.00",
       risk_score: "75.00",
       data_completeness: "90.00",
+      reliability_level: "high",
+      evaluated_pillars: 4,
       financial_snapshot: {
         latest_fiscal_year: 2025,
         currency: "USD",
@@ -143,5 +145,6 @@ describe("Theses & Screening UI", () => {
     expect(await screen.findByText("Points forts")).toBeInTheDocument();
     expect(screen.getByText("• Capex (2025)")).toBeInTheDocument();
     expect(screen.getByText("Marge EBITDA")).toBeInTheDocument();
+    expect(screen.getByText(/Fiabilité : Élevée/)).toBeInTheDocument();
   });
 });

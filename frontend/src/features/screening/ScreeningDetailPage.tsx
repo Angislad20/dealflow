@@ -5,10 +5,12 @@ import { For, Show, createSignal } from "solid-js";
 
 import { PageShell } from "../../components/navigation/PageShell";
 import { Badge, Card, type BadgeVariant } from "../../components/ui";
+import { t } from "../../i18n/translations";
 import { SECTOR_LABELS, formatCountry, formatMoney } from "../../services/format";
 import {
   getScreening,
   type CriterionBreakdown,
+  type ReliabilityLevel,
   type ScreeningResult,
 } from "../../services/screenings";
 
@@ -37,6 +39,18 @@ function scoreBadgeVariant(score: number): BadgeVariant {
   return "warning";
 }
 
+function reliabilityVariant(level: ReliabilityLevel): BadgeVariant {
+  if (level === "high") return "success";
+  if (level === "medium") return "accent";
+  return "warning";
+}
+
+function reliabilityLabel(level: ReliabilityLevel): string {
+  if (level === "high") return t("rank.reliabilityHigh");
+  if (level === "medium") return t("rank.reliabilityMedium");
+  return t("rank.reliabilityLow");
+}
+
 function formatScore(value: string | null): string {
   if (value === null) return "—";
   return Number(value).toFixed(1);
@@ -46,9 +60,16 @@ function ExplainablePanel(props: { result: ScreeningResult }) {
   return (
     <div class="space-y-4 bg-bg/60 p-5">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <p class="text-xs font-semibold tracking-wider text-text-muted uppercase">
-          Explication du score — {props.result.company_name_snapshot}
-        </p>
+        <div class="flex flex-wrap items-center gap-2">
+          <p class="text-xs font-semibold tracking-wider text-text-muted uppercase">
+            Explication du score — {props.result.company_name_snapshot}
+          </p>
+          <Badge variant={reliabilityVariant(props.result.reliability_level)}>
+            {t("rank.reliability")} : {reliabilityLabel(props.result.reliability_level)} (
+            {props.result.evaluated_pillars}/4 piliers ·{" "}
+            {Number(props.result.data_completeness).toFixed(0)}%)
+          </Badge>
+        </div>
         <A
           href={`/companies/${props.result.company_id}`}
           class="text-xs font-medium text-accent hover:underline"
@@ -56,6 +77,12 @@ function ExplainablePanel(props: { result: ScreeningResult }) {
           Ouvrir la fiche entreprise →
         </A>
       </div>
+
+      <Show when={props.result.reliability_level === "low"}>
+        <div class="rounded-sm border border-warning/40 bg-warning/10 px-3.5 py-2 text-xs text-text">
+          {t("rank.reliabilityLowWarn")}
+        </div>
+      </Show>
 
       <div class="grid gap-4 md:grid-cols-3">
         <div class="rounded-sm border border-border bg-surface p-3.5">
@@ -213,6 +240,7 @@ export function ScreeningDetailPage() {
                       <th class="px-4 py-3 text-right">Risque</th>
                       <th class="px-4 py-3 text-right">Score / 100</th>
                       <th class="px-4 py-3 text-right">Complétude</th>
+                      <th class="px-4 py-3">{t("rank.reliability")}</th>
                       <th class="px-4 py-3" />
                     </tr>
                   </thead>
@@ -261,6 +289,11 @@ export function ScreeningDetailPage() {
                               <td class="px-4 py-3 text-right text-xs text-text-muted tabular-nums">
                                 {Number(res.data_completeness).toFixed(0)}%
                               </td>
+                              <td class="px-4 py-3">
+                                <Badge variant={reliabilityVariant(res.reliability_level)}>
+                                  {reliabilityLabel(res.reliability_level)}
+                                </Badge>
+                              </td>
                               <td class="px-4 py-3 text-right text-text-muted">
                                 <Show when={isOpen()} fallback={<ChevronDown size={16} />}>
                                   <ChevronUp size={16} />
@@ -269,7 +302,7 @@ export function ScreeningDetailPage() {
                             </tr>
                             <Show when={isOpen()}>
                               <tr>
-                                <td colSpan={12} class="p-0">
+                                <td colSpan={13} class="p-0">
                                   <ExplainablePanel result={res} />
                                 </td>
                               </tr>

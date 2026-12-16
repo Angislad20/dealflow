@@ -15,6 +15,8 @@ const MOCK_DOC: CompanyDocument = {
   document_type: "annual_report",
   fiscal_year: 2025,
   text_preview: "[Page 1] Chiffre d'affaires 2025...",
+  is_scanned: false,
+  extraction_method: "native_text",
   created_at: "2026-01-15T00:00:00Z",
 };
 
@@ -32,6 +34,8 @@ const MOCK_PROPOSAL: ExtractedFinancialsProposal = {
   page_references: ["[Page 12]", "[Page 18]"],
   notes: "Extraction IA prête pour validation.",
   provider_name: "gemini/gemini-3.5-flash-lite",
+  is_scanned: false,
+  ocr_used: false,
 };
 
 describe("CompanyDocumentsTab", () => {
