@@ -1,6 +1,6 @@
 import { A, useParams } from "@solidjs/router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/solid-query";
-import { ArrowLeft, Plus } from "lucide-solid";
+import { ArrowLeft, Plus, Sparkles } from "lucide-solid";
 import { For, Match, Show, Switch, createSignal } from "solid-js";
 
 import { PageShell } from "../../components/navigation/PageShell";
@@ -13,6 +13,7 @@ import {
   type ValidationStatus,
 } from "../../services/companies";
 import { SECTOR_LABELS, formatCountry, formatMoney, formatPercent } from "../../services/format";
+import { analyzeCompany, listCompanyAnalyses } from "../../services/intelligence";
 import { listCompanyScreenings } from "../../services/screenings";
 
 type CompanyTab = "overview" | "financials" | "documents" | "ai_analysis" | "screening_history";
@@ -70,6 +71,19 @@ export function CompanyDetailPage() {
     queryKey: ["company-screenings", params.id],
     queryFn: () => listCompanyScreenings(params.id),
     enabled: activeTab() === "screening_history",
+  }));
+
+  const analysesQuery = useQuery(() => ({
+    queryKey: ["company-analyses", params.id],
+    queryFn: () => listCompanyAnalyses(params.id),
+    enabled: activeTab() === "ai_analysis",
+  }));
+
+  const runAnalysisMutation = useMutation(() => ({
+    mutationFn: () => analyzeCompany({ company_id: params.id }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["company-analyses", params.id] });
+    },
   }));
 
   const finMutation = useMutation(() => ({
@@ -433,10 +447,55 @@ export function CompanyDetailPage() {
                 <Card
                   title="Analyse qualitative IA"
                   subtitle="Modèle économique, positionnement concurrentiel, risques opérationnels et signaux stratégiques"
+                  actions={
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={runAnalysisMutation.isPending}
+                      onClick={() => runAnalysisMutation.mutate()}
+                    >
+                      <Sparkles size={14} />
+                      {runAnalysisMutation.isPending ? "Analyse..." : "Lancer une analyse"}
+                    </Button>
+                  }
                 >
-                  <p class="text-sm text-text-muted">
-                    Aucune analyse IA exécutée pour cette entreprise.
-                  </p>
+                  <Show when={analysesQuery.isPending}>
+                    <p class="text-sm text-text-muted">Chargement des analyses...</p>
+                  </Show>
+                  <Show when={analysesQuery.isSuccess && analysesQuery.data}>
+                    {(analyses) => (
+                      <Show
+                        when={analyses().length > 0}
+                        fallback={
+                          <p class="text-sm text-text-muted">
+                            Aucune analyse IA exécutée pour cette entreprise. Cliquez sur « Lancer
+                            une analyse » pour générer une synthèse sourcée.
+                          </p>
+                        }
+                      >
+                        <div class="space-y-4">
+                          <For each={analyses()}>
+                            {(analysis) => (
+                              <div class="space-y-3 rounded-sm border border-border bg-bg/50 p-4 text-xs">
+                                <div class="flex items-center justify-between gap-2">
+                                  <Badge variant="accent">{analysis.model_name}</Badge>
+                                  <span class="text-text-muted">
+                                    {new Date(analysis.created_at).toLocaleDateString("fr-FR")}
+                                  </span>
+                                </div>
+                                <p class="text-sm leading-relaxed text-text">{analysis.summary}</p>
+                                <div class="flex flex-wrap gap-1.5">
+                                  <For each={analysis.sources}>
+                                    {(src) => <Badge variant="neutral">{src.label}</Badge>}
+                                  </For>
+                                </div>
+                              </div>
+                            )}
+                          </For>
+                        </div>
+                      </Show>
+                    )}
+                  </Show>
                 </Card>
               </Match>
 
