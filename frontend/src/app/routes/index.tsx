@@ -6,11 +6,9 @@ import { DashboardPage } from "../../features/dashboard/DashboardPage";
 import { IntelligencePage } from "../../features/intelligence/IntelligencePage";
 import { PipelinePage } from "../../features/pipeline/PipelinePage";
 import { RankingsComparePage, RankingsPage } from "../../features/rankings/RankingsPage";
-import {
-  ScreeningDetailPage,
-  ScreeningHistoryPage,
-  ScreeningPage,
-} from "../../features/screening/ScreeningPage";
+import { ScreeningDetailPage } from "../../features/screening/ScreeningDetailPage";
+import { ScreeningHistoryPage } from "../../features/screening/ScreeningHistoryPage";
+import { ScreeningPage } from "../../features/screening/ScreeningPage";
 import { DataSourcesPage, PreferencesPage } from "../../features/settings/SettingsPages";
 import { ThesesPage } from "../../features/settings/ThesesPage";
 
