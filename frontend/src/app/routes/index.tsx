@@ -1,6 +1,7 @@
 import { Navigate, type RouteDefinition } from "@solidjs/router";
 
-import { CompaniesPage, CompanyDetailPage } from "../../features/companies/CompaniesPage";
+import { CompaniesPage } from "../../features/companies/CompaniesPage";
+import { CompanyDetailPage } from "../../features/companies/CompanyDetailPage";
 import { DashboardPage } from "../../features/dashboard/DashboardPage";
 import { IntelligencePage } from "../../features/intelligence/IntelligencePage";
 import { PipelinePage } from "../../features/pipeline/PipelinePage";

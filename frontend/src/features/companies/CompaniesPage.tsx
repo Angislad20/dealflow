@@ -1,4 +1,4 @@
-import { A, useParams } from "@solidjs/router";
+import { A } from "@solidjs/router";
 import { useQuery } from "@tanstack/solid-query";
 import { Plus, Search, Upload } from "lucide-solid";
 import { For, Show, createSignal } from "solid-js";
@@ -201,22 +201,6 @@ export function CompaniesPage() {
 
       <CreateCompanyModal open={createOpen()} onClose={() => setCreateOpen(false)} />
       <ImportCsvModal open={importOpen()} onClose={() => setImportOpen(false)} />
-    </PageShell>
-  );
-}
-
-export function CompanyDetailPage() {
-  const params = useParams<{ id: string }>();
-
-  return (
-    <PageShell
-      title={`Entreprise #${params.id}`}
-      description="Synthèse, données financières, documents, analyse IA et historique de screening."
-      actions={<Badge variant="neutral">Réf. {params.id}</Badge>}
-    >
-      <Card title="Fiche entreprise">
-        <p class="text-sm text-text-muted">Chargement de la fiche détaillée...</p>
-      </Card>
     </PageShell>
   );
 }
