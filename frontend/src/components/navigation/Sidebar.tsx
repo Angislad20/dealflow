@@ -1,10 +1,12 @@
 import { A } from "@solidjs/router";
-import { X } from "lucide-solid";
+import { useQueryClient } from "@tanstack/solid-query";
+import { LogOut, X } from "lucide-solid";
 import { For, Show } from "solid-js";
 import { Dynamic } from "solid-js/web";
 
 import { t } from "../../i18n/translations";
-import { authSession } from "../../stores/auth";
+import { authSession, clearAuthSession } from "../../stores/auth";
+import { locale } from "../../stores/preferences";
 import { NAV_ITEMS, type NavItem } from "./navItems";
 
 export interface SidebarProps {
@@ -31,6 +33,14 @@ function NavLinkItem(props: { item: NavItem; onNavigate: () => void }) {
 }
 
 export function Sidebar(props: SidebarProps) {
+  const queryClient = useQueryClient();
+
+  function handleLogout() {
+    props.onClose();
+    clearAuthSession();
+    queryClient.clear();
+  }
+
   const content = () => (
     <div class="flex h-full flex-col bg-sidebar-bg text-sidebar-text">
       <div class="flex h-14 items-center justify-between border-b border-white/10 px-4">
@@ -87,11 +97,23 @@ export function Sidebar(props: SidebarProps) {
         </div>
       </nav>
 
-      <div class="border-t border-white/10 px-4 py-3 text-xs text-sidebar-muted">
-        <p class="truncate font-medium text-sidebar-text">
-          {authSession()?.organization.name ?? t("nav.fundName")}
-        </p>
-        <p class="mt-0.5 text-[11px]">CI · SN · GH</p>
+      <div class="border-t border-white/10 px-3 py-3">
+        <div class="mb-2 px-2 text-xs text-sidebar-muted">
+          <p class="truncate font-medium text-sidebar-text">
+            {authSession()?.organization.name ?? t("nav.fundName")}
+          </p>
+          <p class="mt-0.5 text-[11px]">CI · SN · GH</p>
+        </div>
+        <Show when={authSession()}>
+          <button
+            type="button"
+            onClick={handleLogout}
+            class="flex w-full cursor-pointer items-center gap-2.5 rounded-sm px-3 py-2 text-sm font-medium text-sidebar-muted transition-colors hover:bg-sidebar-surface hover:text-sidebar-text"
+          >
+            <LogOut size={16} class="shrink-0" />
+            <span>{locale() === "en" ? "Sign out" : "Déconnexion"}</span>
+          </button>
+        </Show>
       </div>
     </div>
   );
