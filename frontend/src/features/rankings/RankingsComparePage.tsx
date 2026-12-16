@@ -3,9 +3,11 @@ import { useQuery } from "@tanstack/solid-query";
 import { ArrowLeft } from "lucide-solid";
 import { For, Show } from "solid-js";
 
+import { ComparisonRadarChart } from "../../components/charts/ComparisonRadarChart";
 import { PageShell } from "../../components/navigation/PageShell";
 import { Badge, Card } from "../../components/ui";
-import { SECTOR_LABELS, formatCountry, formatMoney, formatPercent } from "../../services/format";
+import { t } from "../../i18n/translations";
+import { formatCountry, formatMoney, formatPercent, formatSector } from "../../services/format";
 import { getRankings, type ScreeningResult } from "../../services/screenings";
 
 interface MetricRow {
@@ -190,6 +192,13 @@ export function RankingsComparePage() {
             {(data) => (
               <div class="space-y-6">
                 <Card
+                  title={t("rank.compareTitle")}
+                  subtitle="Superposition des 4 piliers de scoring (/ 100)"
+                >
+                  <ComparisonRadarChart items={data().items} />
+                </Card>
+
+                <Card
                   title="Matrice scores & ratios"
                   subtitle="La meilleure performance sur chaque ligne est mise en évidence"
                   padded={false}
@@ -215,7 +224,7 @@ export function RankingsComparePage() {
                                 </div>
                                 <p class="mt-0.5 text-xs font-normal text-text-muted">
                                   {formatCountry(item.country_snapshot)} ·{" "}
-                                  {SECTOR_LABELS[item.sector_snapshot]}
+                                  {formatSector(item.sector_snapshot)}
                                 </p>
                               </th>
                             )}
