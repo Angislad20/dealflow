@@ -22,16 +22,32 @@ class ThesisService:
     def __init__(self, repository: ThesisRepository | None = None) -> None:
         self._repository = repository or ThesisRepository()
 
-    async def list_theses(self, session: AsyncSession) -> list[ThesisRead]:
-        theses = await self._repository.list_all(session)
+    async def list_theses(
+        self, session: AsyncSession, *, organization_id: str = "default"
+    ) -> list[ThesisRead]:
+        theses = await self._repository.list_all(session, organization_id=organization_id)
         return [ThesisRead.model_validate(item) for item in theses]
 
-    async def get_thesis(self, session: AsyncSession, thesis_id: uuid.UUID) -> ThesisRead | None:
-        thesis = await self._repository.get_by_id(session, thesis_id)
+    async def get_thesis(
+        self,
+        session: AsyncSession,
+        thesis_id: uuid.UUID,
+        *,
+        organization_id: str = "default",
+    ) -> ThesisRead | None:
+        thesis = await self._repository.get_by_id(
+            session, thesis_id, organization_id=organization_id
+        )
         return ThesisRead.model_validate(thesis) if thesis is not None else None
 
-    async def create_thesis(self, session: AsyncSession, payload: ThesisCreate) -> ThesisRead:
-        thesis = await self._repository.create(session, payload)
+    async def create_thesis(
+        self,
+        session: AsyncSession,
+        payload: ThesisCreate,
+        *,
+        organization_id: str = "default",
+    ) -> ThesisRead:
+        thesis = await self._repository.create(session, payload, organization_id=organization_id)
         return ThesisRead.model_validate(thesis)
 
     async def update_thesis(
@@ -39,8 +55,12 @@ class ThesisService:
         session: AsyncSession,
         thesis_id: uuid.UUID,
         payload: ThesisUpdate,
+        *,
+        organization_id: str = "default",
     ) -> ThesisRead | None:
-        thesis = await self._repository.get_by_id(session, thesis_id)
+        thesis = await self._repository.get_by_id(
+            session, thesis_id, organization_id=organization_id
+        )
         if thesis is None:
             return None
 
@@ -69,9 +89,15 @@ class ThesisService:
         return ThesisRead.model_validate(updated)
 
     async def duplicate_thesis(
-        self, session: AsyncSession, thesis_id: uuid.UUID
+        self,
+        session: AsyncSession,
+        thesis_id: uuid.UUID,
+        *,
+        organization_id: str = "default",
     ) -> ThesisRead | None:
-        source = await self._repository.get_by_id(session, thesis_id)
+        source = await self._repository.get_by_id(
+            session, thesis_id, organization_id=organization_id
+        )
         if source is None:
             return None
 
@@ -96,11 +122,21 @@ class ThesisService:
             weight_strategic=source.weight_strategic,
             weight_risk=source.weight_risk,
         )
-        created = await self._repository.create(session, copy_payload)
+        created = await self._repository.create(
+            session, copy_payload, organization_id=organization_id
+        )
         return ThesisRead.model_validate(created)
 
-    async def delete_thesis(self, session: AsyncSession, thesis_id: uuid.UUID) -> bool:
-        thesis = await self._repository.get_by_id(session, thesis_id)
+    async def delete_thesis(
+        self,
+        session: AsyncSession,
+        thesis_id: uuid.UUID,
+        *,
+        organization_id: str = "default",
+    ) -> bool:
+        thesis = await self._repository.get_by_id(
+            session, thesis_id, organization_id=organization_id
+        )
         if thesis is None:
             return False
         await self._repository.delete(session, thesis)
@@ -135,14 +171,18 @@ class ScreeningService:
         self,
         session: AsyncSession,
         payload: ScreeningRunCreate,
+        *,
+        organization_id: str = "default",
     ) -> ScreeningRunDetail | None:
         thesis: InvestmentThesis | None = await self._thesis_repo.get_by_id(
-            session, payload.thesis_id
+            session, payload.thesis_id, organization_id=organization_id
         )
         if thesis is None:
             return None
 
-        companies = await self._screening_repo.load_companies(session, payload.company_ids)
+        companies = await self._screening_repo.load_companies(
+            session, payload.company_ids, organization_id=organization_id
+        )
         config = ThesisConfig.from_model(thesis)
 
         evaluations = [evaluate_company(company, config) for company in companies]
@@ -159,6 +199,7 @@ class ScreeningService:
             else f"Screening — {thesis.name}"
         )
         run = ScreeningRun(
+            organization_id=organization_id,
             thesis_id=thesis.id,
             name=run_name,
             thesis_name=thesis.name,
@@ -195,23 +236,39 @@ class ScreeningService:
         return _to_run_detail(saved)
 
     async def list_runs(
-        self, session: AsyncSession, *, limit: int = 50
+        self,
+        session: AsyncSession,
+        *,
+        organization_id: str = "default",
+        limit: int = 50,
     ) -> list[ScreeningRunSummary]:
-        runs = await self._screening_repo.list_runs(session, limit=limit)
+        runs = await self._screening_repo.list_runs(
+            session, organization_id=organization_id, limit=limit
+        )
         return [ScreeningRunSummary.model_validate(run) for run in runs]
 
     async def get_run(
-        self, session: AsyncSession, screening_id: uuid.UUID
+        self,
+        session: AsyncSession,
+        screening_id: uuid.UUID,
+        *,
+        organization_id: str = "default",
     ) -> ScreeningRunDetail | None:
-        run = await self._screening_repo.get_run_by_id(session, screening_id)
+        run = await self._screening_repo.get_run_by_id(
+            session, screening_id, organization_id=organization_id
+        )
         return _to_run_detail(run) if run is not None else None
 
     async def list_company_history(
         self,
         session: AsyncSession,
         company_id: uuid.UUID,
+        *,
+        organization_id: str = "default",
     ) -> list[CompanyScreeningHistoryItem]:
-        rows = await self._screening_repo.list_company_history(session, company_id)
+        rows = await self._screening_repo.list_company_history(
+            session, company_id, organization_id=organization_id
+        )
         return [
             CompanyScreeningHistoryItem(
                 screening_run_id=run.id,

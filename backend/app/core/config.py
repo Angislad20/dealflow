@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     llm_model: str = "gpt-4o-mini"
     llm_base_url: str = "https://api.openai.com/v1"
 
+    jwt_secret_key: str = "dealflow-dev-secret-change-in-production-min-32-bytes"
+    jwt_expire_minutes: int = 60 * 24 * 7
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]

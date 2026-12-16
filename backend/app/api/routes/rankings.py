@@ -11,6 +11,7 @@ from openpyxl.styles import Font, PatternFill
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.deps import CurrentUser, get_current_user
 from app.core.database import get_db
 from app.models.enums import Sector
 from app.repositories.screening import ScreeningRepository
@@ -36,6 +37,7 @@ class RankingsResponse(BaseModel):
 @router.get("", response_model=RankingsResponse)
 async def get_rankings(
     db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
     screening_id: uuid.UUID | None = None,
     country: Annotated[str | None, Query(min_length=2, max_length=2)] = None,
     sector: Sector | None = None,
@@ -43,18 +45,19 @@ async def get_rankings(
     min_reliability: ReliabilityLevel | None = None,
     company_ids: Annotated[list[uuid.UUID] | None, Query()] = None,
 ) -> RankingsResponse:
+    org_id = current_user.organization_id
     if screening_id is not None:
-        run = await screening_repo.get_run_by_id(db, screening_id)
+        run = await screening_repo.get_run_by_id(db, screening_id, organization_id=org_id)
         if run is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Screening not found",
             )
     else:
-        recent = await screening_repo.list_runs(db, limit=1)
+        recent = await screening_repo.list_runs(db, organization_id=org_id, limit=1)
         if not recent:
             return RankingsResponse(screening_run=None, items=[], total=0)
-        run = await screening_repo.get_run_by_id(db, recent[0].id)
+        run = await screening_repo.get_run_by_id(db, recent[0].id, organization_id=org_id)
         if run is None:
             return RankingsResponse(screening_run=None, items=[], total=0)
 
@@ -135,6 +138,7 @@ def _result_to_row(item: ScreeningResultRead) -> list[str]:
 @router.get("/export")
 async def export_rankings(
     db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
     format: Annotated[Literal["csv", "xlsx"], Query()] = "xlsx",
     screening_id: uuid.UUID | None = None,
     country: Annotated[str | None, Query(min_length=2, max_length=2)] = None,
@@ -144,6 +148,7 @@ async def export_rankings(
 ) -> Response:
     rankings = await get_rankings(
         db=db,
+        current_user=current_user,
         screening_id=screening_id,
         country=country,
         sector=sector,

@@ -4,6 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.deps import CurrentUser, get_current_user
 from app.core.database import get_db
 from app.schemas.document import (
     CompanyDocumentRead,
@@ -20,14 +21,18 @@ service = DocumentService()
 async def list_company_documents(
     company_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
 ) -> list[CompanyDocumentRead]:
-    return await service.list_documents(db, company_id)
+    return await service.list_documents(
+        db, company_id, organization_id=current_user.organization_id
+    )
 
 
 @router.post("", response_model=CompanyDocumentRead, status_code=status.HTTP_201_CREATED)
 async def upload_company_document(
     company_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
     file: Annotated[UploadFile, File(...)],
     document_type: Annotated[DocumentType, Form()] = "annual_report",
     fiscal_year: Annotated[int | None, Form()] = None,
@@ -55,6 +60,7 @@ async def upload_company_document(
         doc = await service.upload_pdf(
             db,
             company_id=company_id,
+            organization_id=current_user.organization_id,
             filename=filename,
             content=content,
             document_type=document_type,
@@ -76,11 +82,13 @@ async def extract_document_financials(
     company_id: uuid.UUID,
     document_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
 ) -> ExtractedFinancialsProposal:
     proposal = await service.extract_financials(
         db,
         company_id=company_id,
         document_id=document_id,
+        organization_id=current_user.organization_id,
     )
     if proposal is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
@@ -92,11 +100,13 @@ async def delete_company_document(
     company_id: uuid.UUID,
     document_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
 ) -> None:
     deleted = await service.delete_document(
         db,
         company_id=company_id,
         document_id=document_id,
+        organization_id=current_user.organization_id,
     )
     if not deleted:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")

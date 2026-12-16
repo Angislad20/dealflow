@@ -6,12 +6,15 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import AsyncSessionLocal
+from app.core.security import hash_password
 from app.models import (
     Company,
     DataSourceType,
     FinancialRecord,
     InvestmentThesis,
+    Organization,
     Sector,
+    User,
     ValidationStatus,
 )
 from app.schemas.company import CompanyCreate, FinancialRecordCreate
@@ -709,13 +712,42 @@ async def seed_demo_theses(session: AsyncSession) -> int:
     return inserted
 
 
+async def seed_demo_auth(session: AsyncSession) -> bool:
+    org = (
+        await session.execute(select(Organization).where(Organization.id == "default"))
+    ).scalar_one_or_none()
+    if org is None:
+        session.add(Organization(id="default", name="Fonds Afrique de l'Ouest I"))
+
+    demo_user = (
+        await session.execute(select(User).where(User.email == "demo@dealflow.local"))
+    ).scalar_one_or_none()
+    created = False
+    if demo_user is None:
+        session.add(
+            User(
+                organization_id="default",
+                email="demo@dealflow.local",
+                full_name="Analyste Démo",
+                role="admin",
+                password_hash=hash_password("dealflow-demo-2026"),
+                is_active=True,
+            )
+        )
+        created = True
+    await session.commit()
+    return created
+
+
 async def main() -> None:
     async with AsyncSessionLocal() as session:
+        await seed_demo_auth(session)
         inserted_companies = await seed_demo_companies(session)
         inserted_theses = await seed_demo_theses(session)
     print(
-        f"Seeded {inserted_companies} companies ({len(DEMO_COMPANIES)} defined) "
-        f"and {inserted_theses} theses ({len(DEMO_THESES)} defined)."
+        f"Seeded {inserted_companies} companies ({len(DEMO_COMPANIES)} defined), "
+        f"{inserted_theses} theses ({len(DEMO_THESES)} defined), "
+        "and demo account (demo@dealflow.local / dealflow-demo-2026)."
     )
 
 
