@@ -1,4 +1,5 @@
 from app.core.database import Base
+from app.models.auth import Organization, User
 from app.models.company import Company, FinancialRecord
 from app.models.document import CompanyDocument
 from app.models.enums import DataSourceType, DealStage, Sector, ValidationStatus
@@ -17,8 +18,10 @@ __all__ = [
     "DealStage",
     "FinancialRecord",
     "InvestmentThesis",
+    "Organization",
     "ScreeningResult",
     "ScreeningRun",
     "Sector",
+    "User",
     "ValidationStatus",
 ]
