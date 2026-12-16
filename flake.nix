@@ -39,6 +39,7 @@
           shellHook = ''
             export UV_PYTHON="${pkgs.python312}/bin/python3"
             export UV_PYTHON_DOWNLOADS="never"
+            export LD_LIBRARY_PATH="${pkgs.lib.makeLibraryPath [ pkgs.stdenv.cc.cc.lib pkgs.zlib ]}:''${LD_LIBRARY_PATH:-}"
           '';
         };
       });
