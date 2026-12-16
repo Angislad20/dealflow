@@ -4,6 +4,7 @@ import { For, Show } from "solid-js";
 import { Dynamic } from "solid-js/web";
 
 import { t } from "../../i18n/translations";
+import { authSession } from "../../stores/auth";
 import { NAV_ITEMS, type NavItem } from "./navItems";
 
 export interface SidebarProps {
@@ -87,7 +88,9 @@ export function Sidebar(props: SidebarProps) {
       </nav>
 
       <div class="border-t border-white/10 px-4 py-3 text-xs text-sidebar-muted">
-        <p class="font-medium text-sidebar-text">{t("nav.fundName")}</p>
+        <p class="truncate font-medium text-sidebar-text">
+          {authSession()?.organization.name ?? t("nav.fundName")}
+        </p>
         <p class="mt-0.5 text-[11px]">CI · SN · GH</p>
       </div>
     </div>
