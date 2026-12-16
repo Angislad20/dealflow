@@ -1,33 +1,313 @@
+import { A, useNavigate } from "@solidjs/router";
+import { useQuery } from "@tanstack/solid-query";
+import { Columns2, Play } from "lucide-solid";
+import { For, Show, createSignal } from "solid-js";
+
 import { PageShell } from "../../components/navigation/PageShell";
-import { Card } from "../../components/ui";
+import { Badge, Button, Card, type BadgeVariant } from "../../components/ui";
+import type { Sector } from "../../services/companies";
+import {
+  COUNTRY_OPTIONS,
+  SECTOR_LABELS,
+  SECTOR_OPTIONS,
+  formatCountry,
+  formatMoney,
+} from "../../services/format";
+import { getRankings, listScreenings } from "../../services/screenings";
+
+function scoreBadgeVariant(score: number): BadgeVariant {
+  if (score >= 75) return "success";
+  if (score >= 50) return "accent";
+  return "warning";
+}
+
+function formatScore(value: string | null): string {
+  return value === null ? "—" : Number(value).toFixed(1);
+}
 
 export function RankingsPage() {
+  const navigate = useNavigate();
+
+  const [screeningId, setScreeningId] = createSignal("");
+  const [country, setCountry] = createSignal("");
+  const [sector, setSector] = createSignal<Sector | "">("");
+  const [minScore, setMinScore] = createSignal("");
+  const [selectedIds, setSelectedIds] = createSignal<string[]>([]);
+
+  const runsQuery = useQuery(() => ({
+    queryKey: ["screenings"],
+    queryFn: () => listScreenings(50),
+  }));
+
+  const rankingsQuery = useQuery(() => ({
+    queryKey: ["rankings", screeningId(), country(), sector(), minScore()],
+    queryFn: () =>
+      getRankings({
+        screening_id: screeningId() || undefined,
+        country: country() || undefined,
+        sector: sector() || undefined,
+        min_score: minScore() || undefined,
+      }),
+  }));
+
+  function toggleCompare(companyId: string) {
+    setSelectedIds((prev) => {
+      if (prev.includes(companyId)) {
+        return prev.filter((id) => id !== companyId);
+      }
+      if (prev.length >= 3) {
+        return prev;
+      }
+      return [...prev, companyId];
+    });
+  }
+
+  function handleCompare() {
+    const run = rankingsQuery.data?.screening_run;
+    if (!run || selectedIds().length < 2) return;
+    const query = new URLSearchParams({
+      screening: run.id,
+      companies: selectedIds().join(","),
+    });
+    navigate(`/rankings/compare?${query.toString()}`);
+  }
+
   return (
     <PageShell
       title="Classement des opportunités"
-      description="Hiérarchisation explicable des entreprises évaluées avec scores par pilier, points forts, limites et données manquantes."
+      description="Hiérarchisation explicable des entreprises évaluées. Sélectionnez 2 ou 3 entreprises pour les comparer côte à côte."
+      actions={
+        <Button size="sm" disabled={selectedIds().length < 2} onClick={handleCompare}>
+          <Columns2 size={14} />
+          Comparer ({selectedIds().length}/3)
+        </Button>
+      }
     >
-      <Card title="Entreprises classées">
-        <p class="text-sm text-text-muted">
-          Lancez un screening pour générer le classement détaillé sur les piliers Financier,
-          Opérationnel, Stratégique et Risque.
-        </p>
-      </Card>
-    </PageShell>
-  );
-}
+      <Card padded={false}>
+        <div class="flex flex-col gap-3 border-b border-border p-4 lg:flex-row lg:items-center lg:justify-between">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <select
+              aria-label="Sélectionner un screening"
+              value={screeningId()}
+              onChange={(e) => {
+                setScreeningId(e.currentTarget.value);
+                setSelectedIds([]);
+              }}
+              class="h-9 rounded-sm border border-border-strong bg-surface px-3 text-sm text-text focus:border-accent focus:outline-none"
+            >
+              <option value="">Dernier screening exécuté</option>
+              <For each={runsQuery.data ?? []}>
+                {(run) => (
+                  <option value={run.id}>
+                    {run.name} ({run.thesis_name})
+                  </option>
+                )}
+              </For>
+            </select>
 
-export function RankingsComparePage() {
-  return (
-    <PageShell
-      title="Comparaison côte à côte"
-      description="Comparez deux à trois entreprises selon une même thèse d'investissement."
-    >
-      <Card title="Matrice de comparaison">
-        <p class="text-sm text-text-muted">
-          Sélectionnez des entreprises depuis le classement pour comparer leurs ratios financiers et
-          leurs contributions au score.
-        </p>
+            <select
+              aria-label="Filtrer par pays"
+              value={country()}
+              onChange={(e) => setCountry(e.currentTarget.value)}
+              class="h-9 rounded-sm border border-border-strong bg-surface px-3 text-sm text-text focus:border-accent focus:outline-none"
+            >
+              <option value="">Tous les pays</option>
+              <For each={COUNTRY_OPTIONS}>
+                {(item) => (
+                  <option value={item.code}>
+                    {item.label} ({item.code})
+                  </option>
+                )}
+              </For>
+            </select>
+
+            <select
+              aria-label="Filtrer par secteur"
+              value={sector()}
+              onChange={(e) => setSector(e.currentTarget.value as Sector | "")}
+              class="h-9 rounded-sm border border-border-strong bg-surface px-3 text-sm text-text focus:border-accent focus:outline-none"
+            >
+              <option value="">Tous les secteurs</option>
+              <For each={SECTOR_OPTIONS}>
+                {(item) => <option value={item.value}>{item.label}</option>}
+              </For>
+            </select>
+
+            <select
+              aria-label="Score minimal"
+              value={minScore()}
+              onChange={(e) => setMinScore(e.currentTarget.value)}
+              class="h-9 rounded-sm border border-border-strong bg-surface px-3 text-sm text-text focus:border-accent focus:outline-none"
+            >
+              <option value="">Tous les scores</option>
+              <option value="60">Score &gt;= 60</option>
+              <option value="75">Score &gt;= 75</option>
+              <option value="85">Score &gt;= 85</option>
+            </select>
+          </div>
+
+          <Show when={rankingsQuery.data?.screening_run}>
+            {(run) => (
+              <div class="flex items-center gap-2 text-xs text-text-muted">
+                <span>Thèse : {run().thesis_name}</span>
+                <A href={`/screening/${run().id}`} class="font-medium text-accent hover:underline">
+                  Détail du run →
+                </A>
+              </div>
+            )}
+          </Show>
+        </div>
+
+        <Show when={rankingsQuery.isPending}>
+          <div class="p-8 text-center text-sm text-text-muted">Chargement du classement...</div>
+        </Show>
+
+        <Show when={rankingsQuery.isError}>
+          <div class="p-8 text-center text-sm text-danger">
+            Impossible de charger le classement : {rankingsQuery.error?.message}
+          </div>
+        </Show>
+
+        <Show when={rankingsQuery.isSuccess && rankingsQuery.data}>
+          {(data) => (
+            <Show
+              when={data().screening_run !== null}
+              fallback={
+                <div class="space-y-3 p-8 text-center">
+                  <p class="text-sm text-text-muted">
+                    Aucun screening n'a encore été exécuté. Lancez un screening pour générer le
+                    classement.
+                  </p>
+                  <A
+                    href="/screening"
+                    class="inline-flex h-9 items-center gap-1.5 rounded-sm bg-[#242424] px-4 text-sm font-medium text-[#F4F1EB] hover:bg-[#383633] dark:bg-accent dark:text-[#242424]"
+                  >
+                    <Play size={14} />
+                    Lancer un screening
+                  </A>
+                </div>
+              }
+            >
+              <Show
+                when={data().items.length > 0}
+                fallback={
+                  <div class="p-8 text-center text-sm text-text-muted">
+                    Aucune entreprise ne correspond aux filtres sélectionnés.
+                  </div>
+                }
+              >
+                <div class="overflow-x-auto">
+                  <table class="w-full border-collapse text-left text-sm">
+                    <thead>
+                      <tr class="border-b border-border bg-bg/60 text-xs font-semibold tracking-wider text-text-muted uppercase">
+                        <th class="w-10 px-4 py-3">
+                          <span class="sr-only">Comparer</span>
+                        </th>
+                        <th class="px-3 py-3">#</th>
+                        <th class="px-4 py-3">Entreprise</th>
+                        <th class="px-3 py-3">Pays</th>
+                        <th class="px-3 py-3">Secteur</th>
+                        <th class="px-3 py-3 text-right">CA</th>
+                        <th class="px-3 py-3 text-right">EBITDA</th>
+                        <th class="px-3 py-3 text-right">Fin.</th>
+                        <th class="px-3 py-3 text-right">Ops.</th>
+                        <th class="px-3 py-3 text-right">Strat.</th>
+                        <th class="px-3 py-3 text-right">Risque</th>
+                        <th class="px-4 py-3 text-right">Score</th>
+                        <th class="px-4 py-3">Synthèse</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-border">
+                      <For each={data().items}>
+                        {(item) => {
+                          const checked = () => selectedIds().includes(item.company_id);
+                          const disabled = () => !checked() && selectedIds().length >= 3;
+                          return (
+                            <tr
+                              class={`transition-colors hover:bg-surface-subtle/50 ${
+                                checked() ? "bg-accent/5" : ""
+                              }`}
+                            >
+                              <td class="px-4 py-3">
+                                <input
+                                  type="checkbox"
+                                  checked={checked()}
+                                  disabled={disabled()}
+                                  aria-label={`Sélectionner ${item.company_name_snapshot} pour comparaison`}
+                                  onChange={() => toggleCompare(item.company_id)}
+                                  class="cursor-pointer accent-accent disabled:cursor-not-allowed"
+                                />
+                              </td>
+                              <td class="px-3 py-3 font-semibold text-text tabular-nums">
+                                {item.rank}
+                              </td>
+                              <td class="px-4 py-3">
+                                <A
+                                  href={`/companies/${item.company_id}`}
+                                  class="font-medium text-text hover:text-accent hover:underline"
+                                >
+                                  {item.company_name_snapshot}
+                                </A>
+                              </td>
+                              <td class="px-3 py-3 text-text">
+                                {formatCountry(item.country_snapshot)}
+                              </td>
+                              <td class="px-3 py-3 text-text-muted">
+                                {SECTOR_LABELS[item.sector_snapshot]}
+                              </td>
+                              <td class="px-3 py-3 text-right text-text tabular-nums">
+                                {formatMoney(
+                                  item.financial_snapshot.revenue,
+                                  item.currency_snapshot,
+                                )}
+                              </td>
+                              <td class="px-3 py-3 text-right text-text tabular-nums">
+                                {formatMoney(
+                                  item.financial_snapshot.ebitda,
+                                  item.currency_snapshot,
+                                )}
+                              </td>
+                              <td class="px-3 py-3 text-right text-text-muted tabular-nums">
+                                {formatScore(item.financial_score)}
+                              </td>
+                              <td class="px-3 py-3 text-right text-text-muted tabular-nums">
+                                {formatScore(item.operational_score)}
+                              </td>
+                              <td class="px-3 py-3 text-right text-text-muted tabular-nums">
+                                {formatScore(item.strategic_score)}
+                              </td>
+                              <td class="px-3 py-3 text-right text-text-muted tabular-nums">
+                                {formatScore(item.risk_score)}
+                              </td>
+                              <td class="px-4 py-3 text-right tabular-nums">
+                                <Badge variant={scoreBadgeVariant(Number(item.overall_score))}>
+                                  {Number(item.overall_score).toFixed(1)}
+                                </Badge>
+                              </td>
+                              <td class="px-4 py-3">
+                                <div class="flex flex-wrap gap-1">
+                                  <Badge variant="success">+{item.strengths.length}</Badge>
+                                  <Show when={item.weaknesses.length > 0}>
+                                    <Badge variant="danger">-{item.weaknesses.length}</Badge>
+                                  </Show>
+                                  <Show when={item.missing_data.length > 0}>
+                                    <Badge variant="neutral">
+                                      {item.missing_data.length} manq.
+                                    </Badge>
+                                  </Show>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        }}
+                      </For>
+                    </tbody>
+                  </table>
+                </div>
+              </Show>
+            </Show>
+          )}
+        </Show>
       </Card>
     </PageShell>
   );

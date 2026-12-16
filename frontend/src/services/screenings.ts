@@ -178,6 +178,35 @@ export function getScreening(id: string): Promise<ScreeningRunDetail> {
   return apiFetch<ScreeningRunDetail>(`/screenings/${id}`);
 }
 
+export interface RankingsResponse {
+  screening_run: ScreeningRunSummary | null;
+  items: ScreeningResult[];
+  total: number;
+}
+
+export interface RankingsParams {
+  screening_id?: string;
+  country?: string;
+  sector?: Sector | "";
+  min_score?: string;
+  company_ids?: string[];
+}
+
 export function listCompanyScreenings(companyId: string): Promise<CompanyScreeningHistoryItem[]> {
   return apiFetch<CompanyScreeningHistoryItem[]>(`/screenings/company/${companyId}`);
+}
+
+export function getRankings(params: RankingsParams = {}): Promise<RankingsResponse> {
+  const searchParams = new URLSearchParams();
+  if (params.screening_id) searchParams.set("screening_id", params.screening_id);
+  if (params.country) searchParams.set("country", params.country);
+  if (params.sector) searchParams.set("sector", params.sector);
+  if (params.min_score) searchParams.set("min_score", params.min_score);
+  if (params.company_ids) {
+    for (const id of params.company_ids) {
+      searchParams.append("company_ids", id);
+    }
+  }
+  const query = searchParams.toString();
+  return apiFetch<RankingsResponse>(`/rankings${query ? `?${query}` : ""}`);
 }
