@@ -210,6 +210,7 @@ class CompanyService:
         self,
         session: AsyncSession,
         *,
+        organization_id: str = "default",
         country: str | None = None,
         sector: str | None = None,
         currency: str | None = None,
@@ -232,6 +233,7 @@ class CompanyService:
         )
         companies, total = await self._repository.list_companies(
             session,
+            organization_id=organization_id,
             country=country,
             sector=sector,
             currency=currency,
@@ -302,16 +304,22 @@ class CompanyService:
         self,
         session: AsyncSession,
         company_id: uuid.UUID,
+        *,
+        organization_id: str = "default",
     ) -> CompanyDetail | None:
-        company = await self._repository.get_by_id(session, company_id)
+        company = await self._repository.get_by_id(
+            session, company_id, organization_id=organization_id
+        )
         return _to_detail(company) if company is not None else None
 
     async def create_company(
         self,
         session: AsyncSession,
         payload: CompanyCreate,
+        *,
+        organization_id: str = "default",
     ) -> CompanyDetail:
-        company = await self._repository.create(session, payload)
+        company = await self._repository.create(session, payload, organization_id=organization_id)
         return _to_detail(company)
 
     async def update_company(
@@ -319,8 +327,12 @@ class CompanyService:
         session: AsyncSession,
         company_id: uuid.UUID,
         payload: CompanyUpdate,
+        *,
+        organization_id: str = "default",
     ) -> CompanyDetail | None:
-        company = await self._repository.get_by_id(session, company_id)
+        company = await self._repository.get_by_id(
+            session, company_id, organization_id=organization_id
+        )
         if company is None:
             return None
         updated = await self._repository.update(session, company, payload)
@@ -330,8 +342,12 @@ class CompanyService:
         self,
         session: AsyncSession,
         company_id: uuid.UUID,
+        *,
+        organization_id: str = "default",
     ) -> bool:
-        company = await self._repository.get_by_id(session, company_id)
+        company = await self._repository.get_by_id(
+            session, company_id, organization_id=organization_id
+        )
         if company is None:
             return False
         await self._repository.delete(session, company)
@@ -342,8 +358,12 @@ class CompanyService:
         session: AsyncSession,
         company_id: uuid.UUID,
         payload: FinancialRecordCreate,
+        *,
+        organization_id: str = "default",
     ) -> FinancialRecord | None:
-        company = await self._repository.get_by_id(session, company_id)
+        company = await self._repository.get_by_id(
+            session, company_id, organization_id=organization_id
+        )
         if company is None:
             return None
         return await self._repository.upsert_financial_record(session, company_id, payload)
@@ -396,6 +416,7 @@ class CompanyService:
         content: bytes,
         *,
         filename: str,
+        organization_id: str = "default",
     ) -> CSVImportResponse:
         is_excel = filename.lower().endswith(".xlsx")
         source_type = DataSourceType.EXCEL_IMPORT if is_excel else DataSourceType.CSV_IMPORT
@@ -448,7 +469,7 @@ class CompanyService:
                     is_synthetic=_parse_bool(row.get("is_synthetic")),
                     financial_records=financial_records,
                 )
-                await self._repository.create(session, payload)
+                await self._repository.create(session, payload, organization_id=organization_id)
                 imported += 1
             except (ValidationError, ValueError) as exc:
                 skipped += 1

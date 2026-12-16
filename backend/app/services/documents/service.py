@@ -145,11 +145,19 @@ def _to_document_read(doc: CompanyDocument) -> CompanyDocumentRead:
 
 class DocumentService:
     async def list_documents(
-        self, session: AsyncSession, company_id: uuid.UUID
+        self,
+        session: AsyncSession,
+        company_id: uuid.UUID,
+        *,
+        organization_id: str = "default",
     ) -> list[CompanyDocumentRead]:
         stmt = (
             select(CompanyDocument)
-            .where(CompanyDocument.company_id == company_id)
+            .join(Company, CompanyDocument.company_id == Company.id)
+            .where(
+                CompanyDocument.company_id == company_id,
+                Company.organization_id == organization_id,
+            )
             .order_by(CompanyDocument.created_at.desc())
         )
         docs = list((await session.execute(stmt)).scalars().all())
@@ -160,13 +168,19 @@ class DocumentService:
         session: AsyncSession,
         *,
         company_id: uuid.UUID,
+        organization_id: str = "default",
         filename: str,
         content: bytes,
         document_type: str = "annual_report",
         fiscal_year: int | None = None,
     ) -> CompanyDocumentRead | None:
         company = (
-            await session.execute(select(Company).where(Company.id == company_id))
+            await session.execute(
+                select(Company).where(
+                    Company.id == company_id,
+                    Company.organization_id == organization_id,
+                )
+            )
         ).scalar_one_or_none()
         if company is None:
             return None
@@ -206,10 +220,16 @@ class DocumentService:
         *,
         company_id: uuid.UUID,
         document_id: uuid.UUID,
+        organization_id: str = "default",
     ) -> bool:
-        stmt = select(CompanyDocument).where(
-            CompanyDocument.id == document_id,
-            CompanyDocument.company_id == company_id,
+        stmt = (
+            select(CompanyDocument)
+            .join(Company, CompanyDocument.company_id == Company.id)
+            .where(
+                CompanyDocument.id == document_id,
+                CompanyDocument.company_id == company_id,
+                Company.organization_id == organization_id,
+            )
         )
         doc = (await session.execute(stmt)).scalar_one_or_none()
         if doc is None:
@@ -229,17 +249,28 @@ class DocumentService:
         *,
         company_id: uuid.UUID,
         document_id: uuid.UUID,
+        organization_id: str = "default",
     ) -> ExtractedFinancialsProposal | None:
-        stmt = select(CompanyDocument).where(
-            CompanyDocument.id == document_id,
-            CompanyDocument.company_id == company_id,
+        stmt = (
+            select(CompanyDocument)
+            .join(Company, CompanyDocument.company_id == Company.id)
+            .where(
+                CompanyDocument.id == document_id,
+                CompanyDocument.company_id == company_id,
+                Company.organization_id == organization_id,
+            )
         )
         doc = (await session.execute(stmt)).scalar_one_or_none()
         if doc is None:
             return None
 
         company = (
-            await session.execute(select(Company).where(Company.id == company_id))
+            await session.execute(
+                select(Company).where(
+                    Company.id == company_id,
+                    Company.organization_id == organization_id,
+                )
+            )
         ).scalar_one_or_none()
         default_currency = company.currency if company else "USD"
 

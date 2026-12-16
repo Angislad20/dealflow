@@ -17,9 +17,16 @@ STAGE_LABELS: dict[str, str] = {
 
 
 class PipelineRepository:
-    async def list_deals(self, session: AsyncSession, *, stage: str | None = None) -> list[Deal]:
+    async def list_deals(
+        self,
+        session: AsyncSession,
+        *,
+        organization_id: str = "default",
+        stage: str | None = None,
+    ) -> list[Deal]:
         stmt = (
             select(Deal)
+            .where(Deal.organization_id == organization_id)
             .options(selectinload(Deal.company), selectinload(Deal.events))
             .order_by(Deal.updated_at.desc())
         )
@@ -27,20 +34,43 @@ class PipelineRepository:
             stmt = stmt.where(Deal.stage == stage)
         return list((await session.execute(stmt)).scalars().all())
 
-    async def get_by_id(self, session: AsyncSession, deal_id: uuid.UUID) -> Deal | None:
+    async def get_by_id(
+        self,
+        session: AsyncSession,
+        deal_id: uuid.UUID,
+        *,
+        organization_id: str = "default",
+    ) -> Deal | None:
         stmt = (
             select(Deal)
-            .where(Deal.id == deal_id)
+            .where(Deal.id == deal_id, Deal.organization_id == organization_id)
             .options(selectinload(Deal.company), selectinload(Deal.events))
         )
         return (await session.execute(stmt)).scalar_one_or_none()
 
-    async def company_exists(self, session: AsyncSession, company_id: uuid.UUID) -> bool:
-        stmt = select(Company.id).where(Company.id == company_id)
+    async def company_exists(
+        self,
+        session: AsyncSession,
+        company_id: uuid.UUID,
+        *,
+        organization_id: str = "default",
+    ) -> bool:
+        stmt = select(Company.id).where(
+            Company.id == company_id,
+            Company.organization_id == organization_id,
+        )
         return (await session.execute(stmt)).scalar_one_or_none() is not None
 
-    async def create(self, session: AsyncSession, payload: DealCreate) -> Deal:
+    async def create(
+        self,
+        session: AsyncSession,
+        payload: DealCreate,
+        *,
+        organization_id: str = "default",
+        actor_name: str | None = None,
+    ) -> Deal:
         deal = Deal(
+            organization_id=organization_id,
             company_id=payload.company_id,
             screening_run_id=payload.screening_run_id,
             stage=payload.stage.value,
@@ -52,13 +82,13 @@ class PipelineRepository:
             DealEvent(
                 event_type="created",
                 to_stage=payload.stage.value,
-                actor=payload.owner_name or "Analyste",
+                actor=payload.owner_name or actor_name or "Analyste",
                 summary=f"Entrée dans le pipeline ({STAGE_LABELS[payload.stage.value]}).",
             )
         )
         session.add(deal)
         await session.commit()
-        loaded = await self.get_by_id(session, deal.id)
+        loaded = await self.get_by_id(session, deal.id, organization_id=organization_id)
         assert loaded is not None
         return loaded
 
@@ -111,7 +141,7 @@ class PipelineRepository:
             deal.rejection_reason = updates["rejection_reason"]
 
         await session.commit()
-        loaded = await self.get_by_id(session, deal.id)
+        loaded = await self.get_by_id(session, deal.id, organization_id=deal.organization_id)
         assert loaded is not None
         return loaded
 

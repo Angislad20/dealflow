@@ -9,6 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.api.deps import CurrentUser, get_current_user
 from app.core.database import get_db
 from app.models import Company, Deal, InvestmentThesis, ScreeningRun
 
@@ -64,24 +65,49 @@ class DashboardOverviewResponse(BaseModel):
 @router.get("/overview", response_model=DashboardOverviewResponse)
 async def get_dashboard_overview(
     db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
 ) -> DashboardOverviewResponse:
-    total_companies = int((await db.execute(select(func.count(Company.id)))).scalar_one())
-    active_theses = int(
+    org_id = current_user.organization_id
+    total_companies = int(
         (
             await db.execute(
-                select(func.count(InvestmentThesis.id)).where(InvestmentThesis.is_active.is_(True))
+                select(func.count(Company.id)).where(Company.organization_id == org_id)
             )
         ).scalar_one()
     )
-    screenings_count = int((await db.execute(select(func.count(ScreeningRun.id)))).scalar_one())
+    active_theses = int(
+        (
+            await db.execute(
+                select(func.count(InvestmentThesis.id)).where(
+                    InvestmentThesis.organization_id == org_id,
+                    InvestmentThesis.is_active.is_(True),
+                )
+            )
+        ).scalar_one()
+    )
+    screenings_count = int(
+        (
+            await db.execute(
+                select(func.count(ScreeningRun.id)).where(ScreeningRun.organization_id == org_id)
+            )
+        ).scalar_one()
+    )
     active_pipeline_deals = int(
-        (await db.execute(select(func.count(Deal.id)).where(Deal.stage != "rejected"))).scalar_one()
+        (
+            await db.execute(
+                select(func.count(Deal.id)).where(
+                    Deal.organization_id == org_id,
+                    Deal.stage != "rejected",
+                )
+            )
+        ).scalar_one()
     )
 
     recent_runs = list(
         (
             await db.execute(
                 select(ScreeningRun)
+                .where(ScreeningRun.organization_id == org_id)
                 .options(selectinload(ScreeningRun.results))
                 .order_by(ScreeningRun.created_at.desc())
                 .limit(5)
@@ -111,6 +137,7 @@ async def get_dashboard_overview(
         (
             await db.execute(
                 select(Deal)
+                .where(Deal.organization_id == org_id)
                 .options(selectinload(Deal.company))
                 .order_by(Deal.updated_at.desc())
                 .limit(5)
@@ -123,7 +150,13 @@ async def get_dashboard_overview(
     # Actionable alerts
     alerts: list[DashboardAlert] = []
     companies = list(
-        (await db.execute(select(Company).options(selectinload(Company.financial_records))))
+        (
+            await db.execute(
+                select(Company)
+                .where(Company.organization_id == org_id)
+                .options(selectinload(Company.financial_records))
+            )
+        )
         .scalars()
         .all()
     )

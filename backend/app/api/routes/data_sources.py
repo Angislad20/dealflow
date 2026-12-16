@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.deps import CurrentUser, get_current_user
 from app.core.database import get_db
 from app.models import Company, CompanyDocument, DataSourceType, FinancialRecord
 
@@ -41,9 +42,11 @@ class DataSourceSummary(BaseModel):
 @router.get("", response_model=list[DataSourceSummary])
 async def list_data_sources(
     db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
     source_type: DataSourceType | None = None,
     search: Annotated[str | None, Query(max_length=120)] = None,
 ) -> list[DataSourceSummary]:
+    org_id = current_user.organization_id
     buckets: dict[tuple[str, str], _SourceBucket] = {}
 
     def _as_utc(dt: datetime) -> datetime:
@@ -60,7 +63,9 @@ async def list_data_sources(
             bucket.last_updated = ts
         return bucket
 
-    companies = list((await db.execute(select(Company))).scalars().all())
+    companies = list(
+        (await db.execute(select(Company).where(Company.organization_id == org_id))).scalars().all()
+    )
     for comp in companies:
         b = get_bucket(comp.source_name, comp.source_type, comp.updated_at)
         b.companies_count += 1
@@ -71,12 +76,32 @@ async def list_data_sources(
         else:
             b.pending_count += 1
 
-    financials = list((await db.execute(select(FinancialRecord))).scalars().all())
+    financials = list(
+        (
+            await db.execute(
+                select(FinancialRecord)
+                .join(Company, FinancialRecord.company_id == Company.id)
+                .where(Company.organization_id == org_id)
+            )
+        )
+        .scalars()
+        .all()
+    )
     for rec in financials:
         b = get_bucket(rec.source_name, rec.source_type, rec.updated_at)
         b.financial_records_count += 1
 
-    documents = list((await db.execute(select(CompanyDocument))).scalars().all())
+    documents = list(
+        (
+            await db.execute(
+                select(CompanyDocument)
+                .join(Company, CompanyDocument.company_id == Company.id)
+                .where(Company.organization_id == org_id)
+            )
+        )
+        .scalars()
+        .all()
+    )
     for doc in documents:
         b = get_bucket(doc.filename, DataSourceType.PDF_EXTRACTION.value, doc.updated_at)
         b.documents_count += 1

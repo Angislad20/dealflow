@@ -13,6 +13,7 @@ class CompanyRepository:
         self,
         session: AsyncSession,
         *,
+        organization_id: str = "default",
         country: str | None = None,
         sector: str | None = None,
         currency: str | None = None,
@@ -21,7 +22,7 @@ class CompanyRepository:
         limit: int | None = 50,
         offset: int = 0,
     ) -> tuple[list[Company], int]:
-        filters = []
+        filters = [Company.organization_id == organization_id]
         if country:
             filters.append(Company.country == country.strip().upper())
         if sector:
@@ -48,16 +49,29 @@ class CompanyRepository:
         items = list((await session.execute(stmt)).scalars().all())
         return items, total
 
-    async def get_by_id(self, session: AsyncSession, company_id: uuid.UUID) -> Company | None:
+    async def get_by_id(
+        self,
+        session: AsyncSession,
+        company_id: uuid.UUID,
+        *,
+        organization_id: str = "default",
+    ) -> Company | None:
         stmt = (
             select(Company)
-            .where(Company.id == company_id)
+            .where(Company.id == company_id, Company.organization_id == organization_id)
             .options(selectinload(Company.financial_records))
         )
         return (await session.execute(stmt)).scalar_one_or_none()
 
-    async def create(self, session: AsyncSession, payload: CompanyCreate) -> Company:
+    async def create(
+        self,
+        session: AsyncSession,
+        payload: CompanyCreate,
+        *,
+        organization_id: str = "default",
+    ) -> Company:
         company_data = payload.model_dump(exclude={"financial_records"})
+        company_data["organization_id"] = organization_id
         company_data["sector"] = payload.sector.value
         company_data["source_type"] = payload.source_type.value
         company_data["validation_status"] = payload.validation_status.value
@@ -71,7 +85,7 @@ class CompanyRepository:
 
         session.add(company)
         await session.commit()
-        loaded = await self.get_by_id(session, company.id)
+        loaded = await self.get_by_id(session, company.id, organization_id=organization_id)
         assert loaded is not None
         return loaded
 
@@ -89,7 +103,7 @@ class CompanyRepository:
                 setattr(company, field, value)
 
         await session.commit()
-        loaded = await self.get_by_id(session, company.id)
+        loaded = await self.get_by_id(session, company.id, organization_id=company.organization_id)
         assert loaded is not None
         return loaded
 

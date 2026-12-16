@@ -193,10 +193,16 @@ class IntelligenceService:
     def _resolve_provider(self) -> LLMProvider | None:
         return self._explicit_provider or get_live_llm_provider()
 
-    async def _load_company(self, session: AsyncSession, company_id: uuid.UUID) -> Company | None:
+    async def _load_company(
+        self,
+        session: AsyncSession,
+        company_id: uuid.UUID,
+        *,
+        organization_id: str = "default",
+    ) -> Company | None:
         stmt = (
             select(Company)
-            .where(Company.id == company_id)
+            .where(Company.id == company_id, Company.organization_id == organization_id)
             .options(selectinload(Company.financial_records))
         )
         return (await session.execute(stmt)).scalar_one_or_none()
@@ -205,8 +211,12 @@ class IntelligenceService:
         self,
         session: AsyncSession,
         payload: AnalyzeCompanyRequest,
+        *,
+        organization_id: str = "default",
     ) -> AIAnalysisRead | None:
-        company = await self._load_company(session, payload.company_id)
+        company = await self._load_company(
+            session, payload.company_id, organization_id=organization_id
+        )
         if company is None:
             return None
 
@@ -310,11 +320,19 @@ class IntelligenceService:
         return AIAnalysisRead.model_validate(record)
 
     async def list_company_analyses(
-        self, session: AsyncSession, company_id: uuid.UUID
+        self,
+        session: AsyncSession,
+        company_id: uuid.UUID,
+        *,
+        organization_id: str = "default",
     ) -> list[AIAnalysisRead]:
         stmt = (
             select(AIAnalysis)
-            .where(AIAnalysis.company_id == company_id)
+            .join(Company, AIAnalysis.company_id == Company.id)
+            .where(
+                AIAnalysis.company_id == company_id,
+                Company.organization_id == organization_id,
+            )
             .order_by(AIAnalysis.created_at.desc())
         )
         rows = list((await session.execute(stmt)).scalars().all())
@@ -324,12 +342,16 @@ class IntelligenceService:
         self,
         session: AsyncSession,
         payload: ChatRequest,
+        *,
+        organization_id: str = "default",
     ) -> ChatResponse:
         citations: list[SourceCitation] = []
         context_lines: list[str] = []
 
         if payload.company_id is not None:
-            company = await self._load_company(session, payload.company_id)
+            company = await self._load_company(
+                session, payload.company_id, organization_id=organization_id
+            )
             if company is not None:
                 records = sorted(
                     company.financial_records, key=lambda r: r.fiscal_year, reverse=True
@@ -350,7 +372,12 @@ class IntelligenceService:
                         f"Dette {_fmt_money(rec.total_debt, rec.currency)}."
                     )
         else:
-            stmt = select(Company).options(selectinload(Company.financial_records)).limit(15)
+            stmt = (
+                select(Company)
+                .where(Company.organization_id == organization_id)
+                .options(selectinload(Company.financial_records))
+                .limit(15)
+            )
             companies = list((await session.execute(stmt)).scalars().all())
             for idx, comp in enumerate(companies, start=1):
                 recs = sorted(comp.financial_records, key=lambda r: r.fiscal_year, reverse=True)
