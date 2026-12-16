@@ -72,6 +72,8 @@ export interface FinancialSnapshot {
   cash: string | null;
 }
 
+export type ReliabilityLevel = "high" | "medium" | "low";
+
 export interface ScreeningResult {
   id: string;
   company_id: string;
@@ -86,6 +88,8 @@ export interface ScreeningResult {
   strategic_score: string | null;
   risk_score: string | null;
   data_completeness: string;
+  reliability_level: ReliabilityLevel;
+  evaluated_pillars: number;
   financial_snapshot: FinancialSnapshot;
   criteria_breakdown: CriterionBreakdown[];
   strengths: string[];
@@ -128,6 +132,8 @@ export interface CompanyScreeningHistoryItem {
   strategic_score: string | null;
   risk_score: string | null;
   data_completeness: string;
+  reliability_level: ReliabilityLevel;
+  evaluated_pillars: number;
 }
 
 export function listTheses(): Promise<InvestmentThesis[]> {
@@ -189,6 +195,7 @@ export interface RankingsParams {
   country?: string;
   sector?: Sector | "";
   min_score?: string;
+  min_reliability?: ReliabilityLevel | "";
   company_ids?: string[];
 }
 
@@ -202,6 +209,7 @@ export function getRankings(params: RankingsParams = {}): Promise<RankingsRespon
   if (params.country) searchParams.set("country", params.country);
   if (params.sector) searchParams.set("sector", params.sector);
   if (params.min_score) searchParams.set("min_score", params.min_score);
+  if (params.min_reliability) searchParams.set("min_reliability", params.min_reliability);
   if (params.company_ids) {
     for (const id of params.company_ids) {
       searchParams.append("company_ids", id);

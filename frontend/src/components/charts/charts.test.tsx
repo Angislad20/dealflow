@@ -73,6 +73,8 @@ describe("ECharts components", () => {
             strategic_score: "100.00",
             risk_score: "80.00",
             data_completeness: "100.00",
+            reliability_level: "high",
+            evaluated_pillars: 4,
             financial_snapshot: {
               latest_fiscal_year: 2025,
               currency: "USD",

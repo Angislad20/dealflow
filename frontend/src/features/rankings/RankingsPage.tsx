@@ -16,12 +16,24 @@ import {
   formatSector,
 } from "../../services/format";
 import { createDeal } from "../../services/pipeline";
-import { getRankings, listScreenings } from "../../services/screenings";
+import { getRankings, listScreenings, type ReliabilityLevel } from "../../services/screenings";
 
 function scoreBadgeVariant(score: number): BadgeVariant {
   if (score >= 75) return "success";
   if (score >= 50) return "accent";
   return "warning";
+}
+
+function reliabilityVariant(level: ReliabilityLevel): BadgeVariant {
+  if (level === "high") return "success";
+  if (level === "medium") return "accent";
+  return "warning";
+}
+
+function reliabilityLabel(level: ReliabilityLevel): string {
+  if (level === "high") return t("rank.reliabilityHigh");
+  if (level === "medium") return t("rank.reliabilityMedium");
+  return t("rank.reliabilityLow");
 }
 
 function formatScore(value: string | null): string {
@@ -36,6 +48,7 @@ export function RankingsPage() {
   const [country, setCountry] = createSignal("");
   const [sector, setSector] = createSignal<Sector | "">("");
   const [minScore, setMinScore] = createSignal("");
+  const [minReliability, setMinReliability] = createSignal<ReliabilityLevel | "">("");
   const [selectedIds, setSelectedIds] = createSignal<string[]>([]);
   const [pipelinedIds, setPipelinedIds] = createSignal<string[]>([]);
 
@@ -61,13 +74,14 @@ export function RankingsPage() {
   }));
 
   const rankingsQuery = useQuery(() => ({
-    queryKey: ["rankings", screeningId(), country(), sector(), minScore()],
+    queryKey: ["rankings", screeningId(), country(), sector(), minScore(), minReliability()],
     queryFn: () =>
       getRankings({
         screening_id: screeningId() || undefined,
         country: country() || undefined,
         sector: sector() || undefined,
         min_score: minScore() || undefined,
+        min_reliability: minReliability() || undefined,
       }),
   }));
 
@@ -99,6 +113,7 @@ export function RankingsPage() {
     if (country()) params.set("country", country());
     if (sector()) params.set("sector", sector());
     if (minScore()) params.set("min_score", minScore());
+    if (minReliability()) params.set("min_reliability", minReliability());
     return `${API_BASE_URL}/rankings/export?${params.toString()}`;
   }
 
@@ -186,6 +201,17 @@ export function RankingsPage() {
               <option value="75">Score &gt;= 75</option>
               <option value="85">Score &gt;= 85</option>
             </select>
+
+            <select
+              aria-label="Fiabilité minimale"
+              value={minReliability()}
+              onChange={(e) => setMinReliability(e.currentTarget.value as ReliabilityLevel | "")}
+              class="h-9 rounded-sm border border-border-strong bg-surface px-3 text-sm text-text focus:border-accent focus:outline-none"
+            >
+              <option value="">{t("rank.reliabilityAll")}</option>
+              <option value="medium">{t("rank.reliabilityMinMedium")}</option>
+              <option value="high">{t("rank.reliabilityMinHigh")}</option>
+            </select>
           </div>
 
           <Show when={rankingsQuery.data?.screening_run}>
@@ -256,6 +282,7 @@ export function RankingsPage() {
                         <th class="px-3 py-3 text-right">Strat.</th>
                         <th class="px-3 py-3 text-right">Risque</th>
                         <th class="px-4 py-3 text-right">Score</th>
+                        <th class="px-3 py-3">{t("rank.reliability")}</th>
                         <th class="px-4 py-3">Synthèse</th>
                         <th class="px-4 py-3 text-right">Pipeline</th>
                       </tr>
@@ -326,6 +353,17 @@ export function RankingsPage() {
                                 <Badge variant={scoreBadgeVariant(Number(item.overall_score))}>
                                   {Number(item.overall_score).toFixed(1)}
                                 </Badge>
+                              </td>
+                              <td class="px-3 py-3">
+                                <div class="flex flex-col items-start gap-0.5">
+                                  <Badge variant={reliabilityVariant(item.reliability_level)}>
+                                    {reliabilityLabel(item.reliability_level)}
+                                  </Badge>
+                                  <span class="text-[11px] text-text-muted tabular-nums">
+                                    {Number(item.data_completeness).toFixed(0)}% ·{" "}
+                                    {item.evaluated_pillars}/4
+                                  </span>
+                                </div>
                               </td>
                               <td class="px-4 py-3">
                                 <div class="flex flex-wrap gap-1">

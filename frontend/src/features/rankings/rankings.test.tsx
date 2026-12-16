@@ -34,6 +34,8 @@ const MOCK_RANKINGS: RankingsResponse = {
       strategic_score: "100.00",
       risk_score: "80.00",
       data_completeness: "100.00",
+      reliability_level: "high",
+      evaluated_pillars: 4,
       financial_snapshot: {
         latest_fiscal_year: 2025,
         currency: "USD",
@@ -65,6 +67,8 @@ const MOCK_RANKINGS: RankingsResponse = {
       strategic_score: "100.00",
       risk_score: "60.00",
       data_completeness: "90.00",
+      reliability_level: "high",
+      evaluated_pillars: 4,
       financial_snapshot: {
         latest_fiscal_year: 2025,
         currency: "USD",
@@ -127,6 +131,7 @@ describe("Rankings & Comparison UI", () => {
 
     expect(compareBtn).not.toBeDisabled();
     expect(compareBtn).toHaveTextContent("Comparer (2/3)");
+    expect(screen.getAllByText("Élevée").length).toBeGreaterThanOrEqual(2);
   });
 
   it("renders side-by-side comparison matrix for selected companies", async () => {

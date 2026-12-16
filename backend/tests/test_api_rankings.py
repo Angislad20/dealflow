@@ -79,9 +79,40 @@ async def test_rankings_filters_and_company_comparison(async_client: AsyncClient
     latest = (await async_client.get("/api/v1/rankings")).json()
     assert latest["screening_run"]["id"] == run["id"]
     assert latest["total"] == 2
+    assert latest["items"][0]["reliability_level"] in {"high", "medium", "low"}
+    assert latest["items"][0]["evaluated_pillars"] == 4
 
-    # Filter by country
-    sn_only = (await async_client.get("/api/v1/rankings", params={"country": "SN"})).json()
+    # Add a sparse company with no financials and verify min_reliability filter
+    await async_client.post(
+        "/api/v1/companies",
+        json={
+            "name": "Sparse Startup CI",
+            "country": "CI",
+            "sector": "agro_industry",
+        },
+    )
+    run2 = (
+        await async_client.post(
+            "/api/v1/screenings",
+            json={"thesis_id": thesis["id"]},
+        )
+    ).json()
+    high_only = (
+        await async_client.get(
+            "/api/v1/rankings",
+            params={"screening_id": run2["id"], "min_reliability": "high"},
+        )
+    ).json()
+    assert all(item["reliability_level"] == "high" for item in high_only["items"])
+    assert all(item["company_name_snapshot"] != "Sparse Startup CI" for item in high_only["items"])
+
+    # Filter by country (explicitly on first run)
+    sn_only = (
+        await async_client.get(
+            "/api/v1/rankings",
+            params={"screening_id": run["id"], "country": "SN"},
+        )
+    ).json()
     assert sn_only["total"] == 1
     assert sn_only["items"][0]["company_name_snapshot"] == "Dakar Solar Grid"
 
@@ -103,6 +134,7 @@ async def test_rankings_filters_and_company_comparison(async_client: AsyncClient
         "/api/v1/rankings/export", params={"format": "csv", "screening_id": run["id"]}
     )
     assert csv_export.status_code == 200
+    assert "Fiabilité" in csv_export.text
     assert "Ivoire Cacao SA" in csv_export.text
 
     xlsx_export = await async_client.get(

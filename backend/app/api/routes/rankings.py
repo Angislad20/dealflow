@@ -15,9 +15,16 @@ from app.core.database import get_db
 from app.models.enums import Sector
 from app.repositories.screening import ScreeningRepository
 from app.schemas.screening import ScreeningResultRead, ScreeningRunSummary
+from app.services.scoring.engine import RELIABILITY_RANK, ReliabilityLevel
 
 router = APIRouter(prefix="/rankings", tags=["rankings"])
 screening_repo = ScreeningRepository()
+
+RELIABILITY_LABELS_FR: dict[ReliabilityLevel, str] = {
+    "high": "Élevée",
+    "medium": "Moyenne",
+    "low": "Faible",
+}
 
 
 class RankingsResponse(BaseModel):
@@ -33,6 +40,7 @@ async def get_rankings(
     country: Annotated[str | None, Query(min_length=2, max_length=2)] = None,
     sector: Sector | None = None,
     min_score: Annotated[Decimal | None, Query(ge=0, le=100)] = None,
+    min_reliability: ReliabilityLevel | None = None,
     company_ids: Annotated[list[uuid.UUID] | None, Query()] = None,
 ) -> RankingsResponse:
     if screening_id is not None:
@@ -62,10 +70,15 @@ async def get_rankings(
         allowed = set(company_ids)
         filtered = [r for r in filtered if r.company_id in allowed]
 
+    items = [ScreeningResultRead.model_validate(r) for r in filtered]
+    if min_reliability is not None:
+        threshold = RELIABILITY_RANK[min_reliability]
+        items = [item for item in items if RELIABILITY_RANK[item.reliability_level] >= threshold]
+
     return RankingsResponse(
         screening_run=ScreeningRunSummary.model_validate(run),
-        items=[ScreeningResultRead.model_validate(r) for r in filtered],
-        total=len(filtered),
+        items=items,
+        total=len(items),
     )
 
 
@@ -86,6 +99,7 @@ EXPORT_HEADERS = [
     "Stratégique",
     "Risque",
     "Complétude (%)",
+    "Fiabilité",
     "Points forts",
     "Points d'attention",
     "Données manquantes",
@@ -111,6 +125,7 @@ def _result_to_row(item: ScreeningResultRead) -> list[str]:
         str(item.strategic_score) if item.strategic_score is not None else "",
         str(item.risk_score) if item.risk_score is not None else "",
         str(item.data_completeness),
+        RELIABILITY_LABELS_FR[item.reliability_level],
         " | ".join(item.strengths),
         " | ".join(item.weaknesses),
         " | ".join(item.missing_data),
@@ -125,6 +140,7 @@ async def export_rankings(
     country: Annotated[str | None, Query(min_length=2, max_length=2)] = None,
     sector: Sector | None = None,
     min_score: Annotated[Decimal | None, Query(ge=0, le=100)] = None,
+    min_reliability: ReliabilityLevel | None = None,
 ) -> Response:
     rankings = await get_rankings(
         db=db,
@@ -132,6 +148,7 @@ async def export_rankings(
         country=country,
         sector=sector,
         min_score=min_score,
+        min_reliability=min_reliability,
     )
     rows = [_result_to_row(item) for item in rankings.items]
 

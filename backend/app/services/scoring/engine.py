@@ -8,10 +8,51 @@ from app.models import Company, FinancialRecord, InvestmentThesis
 
 PillarName = Literal["financial", "operational", "strategic", "risk"]
 CriterionStatus = Literal["passed", "failed", "missing"]
+ReliabilityLevel = Literal["high", "medium", "low"]
+
+RELIABILITY_RANK: dict[ReliabilityLevel, int] = {
+    "low": 0,
+    "medium": 1,
+    "high": 2,
+}
 
 HUNDRED = Decimal("100")
 ZERO = Decimal("0")
 TWO_DECIMALS = Decimal("0.01")
+
+
+def compute_reliability(
+    *,
+    data_completeness: Decimal,
+    financial_score: Decimal | None,
+    operational_score: Decimal | None,
+    strategic_score: Decimal | None,
+    risk_score: Decimal | None,
+) -> tuple[ReliabilityLevel, int]:
+    """Classify score reliability separately from the score itself.
+
+    Renormalizing available pillars avoids penalizing missing data as zero,
+    but an evaluation with sparse data or no financial pillar must never be
+    mistaken for a high-confidence score.
+    """
+    evaluated_pillars = sum(
+        1
+        for score in (financial_score, operational_score, strategic_score, risk_score)
+        if score is not None
+    )
+    if (
+        data_completeness >= Decimal("80.00")
+        and evaluated_pillars == 4
+        and financial_score is not None
+    ):
+        return "high", evaluated_pillars
+    if (
+        data_completeness >= Decimal("50.00")
+        and evaluated_pillars >= 3
+        and financial_score is not None
+    ):
+        return "medium", evaluated_pillars
+    return "low", evaluated_pillars
 
 
 def _q(value: Decimal) -> Decimal:
@@ -142,6 +183,8 @@ class CompanyScoreResult:
     strategic_score: Decimal | None
     risk_score: Decimal | None
     data_completeness: Decimal
+    reliability_level: ReliabilityLevel = "low"
+    evaluated_pillars: int = 0
     financial_snapshot: dict[str, Any] = field(default_factory=dict)
     criteria_breakdown: list[CriterionResult] = field(default_factory=list)
     strengths: list[str] = field(default_factory=list)
@@ -697,6 +740,13 @@ def evaluate_company(
     completeness = (
         _q((Decimal(evaluated_count) / Decimal(len(criteria))) * HUNDRED) if criteria else HUNDRED
     )
+    reliability_level, evaluated_pillars = compute_reliability(
+        data_completeness=completeness,
+        financial_score=financial_score,
+        operational_score=operational_score,
+        strategic_score=strategic_score,
+        risk_score=risk_score,
+    )
 
     strengths = [c.explanation for c in criteria if c.status == "passed"]
     weaknesses = [
@@ -732,6 +782,8 @@ def evaluate_company(
         strategic_score=strategic_score,
         risk_score=risk_score,
         data_completeness=completeness,
+        reliability_level=reliability_level,
+        evaluated_pillars=evaluated_pillars,
         financial_snapshot=financial_snapshot,
         criteria_breakdown=criteria,
         strengths=strengths,

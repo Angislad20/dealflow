@@ -70,6 +70,8 @@ def test_scoring_is_deterministic_and_high_for_strong_match() -> None:
 
     assert first.overall_score == second.overall_score == Decimal("100.00")
     assert first.data_completeness == Decimal("100.00")
+    assert first.reliability_level == "high"
+    assert first.evaluated_pillars == 4
     assert first.missing_data == []
     assert first.weaknesses == []
     assert len(first.strengths) > 0
@@ -184,3 +186,29 @@ def test_ranking_orders_companies_deterministically() -> None:
 
     assert [item.company_name for item in ranked] == ["Alpha Solar", "Beta Industrial"]
     assert [item.rank for item in ranked] == [1, 2]
+
+
+def test_sparse_company_without_financials_has_low_reliability() -> None:
+    thesis = ThesisConfig(
+        name="Croissance UEMOA",
+        target_countries=("CI",),
+        target_sectors=(Sector.AGRO_INDUSTRY.value,),
+        min_revenue=Decimal("10000000"),
+    )
+    sparse = _make_company(
+        name="No Financials Corp",
+        country="CI",
+        sector=Sector.AGRO_INDUSTRY.value,
+        founded_year=2014,
+        employee_count=120,
+        financials=[],
+    )
+
+    result = evaluate_company(sparse, thesis, reference_year=2026)
+
+    assert result.financial_score is None
+    assert result.evaluated_pillars == 3
+    assert result.reliability_level == "low"
+    # Strategic + operational pillars still produce a non-zero renormalized score,
+    # while reliability_level clearly warns the analyst.
+    assert result.overall_score > Decimal("50.00")
