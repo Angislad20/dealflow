@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes.companies import router as companies_router
 from app.api.routes.health import router as health_router
+from app.api.routes.rankings import router as rankings_router
 from app.api.routes.screenings import router as screenings_router
 from app.api.routes.theses import router as theses_router
 from app.core.config import settings
@@ -28,6 +29,7 @@ def create_app() -> FastAPI:
     app.include_router(companies_router, prefix=settings.api_v1_prefix)
     app.include_router(theses_router, prefix=settings.api_v1_prefix)
     app.include_router(screenings_router, prefix=settings.api_v1_prefix)
+    app.include_router(rankings_router, prefix=settings.api_v1_prefix)
     return app
 
 
