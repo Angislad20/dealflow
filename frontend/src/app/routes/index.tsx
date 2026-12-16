@@ -10,7 +10,8 @@ import { RankingsPage } from "../../features/rankings/RankingsPage";
 import { ScreeningDetailPage } from "../../features/screening/ScreeningDetailPage";
 import { ScreeningHistoryPage } from "../../features/screening/ScreeningHistoryPage";
 import { ScreeningPage } from "../../features/screening/ScreeningPage";
-import { DataSourcesPage, PreferencesPage } from "../../features/settings/SettingsPages";
+import { DataSourcesPage } from "../../features/settings/DataSourcesPage";
+import { PreferencesPage } from "../../features/settings/SettingsPages";
 import { ThesesPage } from "../../features/settings/ThesesPage";
 
 export const appRoutes: RouteDefinition[] = [

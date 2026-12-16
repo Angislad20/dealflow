@@ -1,5 +1,7 @@
 import { createSignal } from "solid-js";
 
+import { apiFetch } from "../services/api";
+
 export type Locale = "fr" | "en";
 export type DisplayCurrency = "USD" | "EUR" | "XOF" | "GHS";
 
@@ -13,11 +15,7 @@ export const DISPLAY_CURRENCIES: { code: DisplayCurrency; label: string; symbol:
   { code: "GHS", label: "Cedi ghanéen (GHS)", symbol: "GHS" },
 ];
 
-/**
- * Reference FX rates expressed as units per 1 USD.
- * Used for consistent cross-border comparison across CI (XOF), SN (XOF), GH (GHS), EUR, and USD.
- */
-export const FX_RATES_PER_USD: Record<string, number> = {
+export const DEFAULT_FX_RATES: Record<string, number> = {
   USD: 1,
   EUR: 0.92,
   XOF: 605,
@@ -49,8 +47,20 @@ const initialLocale = getInitialLocale();
 const [locale, setLocaleSignal] = createSignal<Locale>(initialLocale);
 const [displayCurrency, setDisplayCurrencySignal] =
   createSignal<DisplayCurrency>(getInitialCurrency());
+const [fxRates, setFxRates] = createSignal<Record<string, number>>(DEFAULT_FX_RATES);
 
 applyLocaleToDocument(initialLocale);
+
+export async function refreshFxRates(): Promise<void> {
+  try {
+    const res = await apiFetch<{ rates: Record<string, number> }>("/fx/rates");
+    if (res && typeof res.rates === "object") {
+      setFxRates({ ...DEFAULT_FX_RATES, ...res.rates });
+    }
+  } catch {
+    // Keep current rates silently if offline
+  }
+}
 
 export function setLocale(next: Locale): void {
   setLocaleSignal(next);
@@ -74,10 +84,11 @@ export function convertAmount(
 ): number {
   const from = fromCurrency.toUpperCase();
   if (from === toCurrency) return amount;
-  const fromRate = FX_RATES_PER_USD[from];
-  const toRate = FX_RATES_PER_USD[toCurrency];
+  const rates = fxRates();
+  const fromRate = rates[from];
+  const toRate = rates[toCurrency];
   if (!fromRate || !toRate) return amount;
   return (amount / fromRate) * toRate;
 }
 
-export { displayCurrency, locale };
+export { displayCurrency, fxRates, locale };
