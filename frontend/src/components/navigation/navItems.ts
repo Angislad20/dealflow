@@ -19,16 +19,26 @@ export interface NavItem {
 }
 
 export const NAV_ITEMS: NavItem[] = [
-  { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard, section: "workspace" },
-  { label: "Companies", href: "/companies", icon: Building2, section: "workspace" },
+  { label: "Tableau de bord", href: "/dashboard", icon: LayoutDashboard, section: "workspace" },
+  { label: "Entreprises", href: "/companies", icon: Building2, section: "workspace" },
   { label: "Screening", href: "/screening", icon: Filter, section: "workspace" },
-  { label: "Rankings", href: "/rankings", icon: Trophy, section: "workspace" },
-  { label: "AI Intelligence", href: "/intelligence", icon: Sparkles, section: "workspace" },
+  { label: "Classements", href: "/rankings", icon: Trophy, section: "workspace" },
+  { label: "Intelligence IA", href: "/intelligence", icon: Sparkles, section: "workspace" },
   { label: "Deal Pipeline", href: "/pipeline", icon: Kanban, section: "workspace" },
-  { label: "Investment Theses", href: "/settings/theses", icon: Scale, section: "settings" },
-  { label: "Data Sources", href: "/settings/data-sources", icon: Database, section: "settings" },
   {
-    label: "Preferences",
+    label: "Thèses d'investissement",
+    href: "/settings/theses",
+    icon: Scale,
+    section: "settings",
+  },
+  {
+    label: "Sources de données",
+    href: "/settings/data-sources",
+    icon: Database,
+    section: "settings",
+  },
+  {
+    label: "Préférences",
     href: "/settings/preferences",
     icon: SlidersHorizontal,
     section: "settings",

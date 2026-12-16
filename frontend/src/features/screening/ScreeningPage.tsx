@@ -6,14 +6,15 @@ import { Badge, Card } from "../../components/ui";
 export function ScreeningPage() {
   return (
     <PageShell
-      title="Screening Engine"
-      description="Select an investment thesis and company universe to run a reproducible, deterministic screening."
-      actions={<Badge variant="accent">Phase 4</Badge>}
+      title="Moteur de screening"
+      description="Sélectionnez une thèse d'investissement et un périmètre d'entreprises pour lancer une évaluation déterministe et reproductible."
     >
-      <Card title="New Screening Run" subtitle="Python deterministic scoring engine">
+      <Card
+        title="Nouveau screening"
+        subtitle="Calculs quantitatifs déterministes et scoring explicable"
+      >
         <p class="text-sm text-text-muted">
-          Thesis selection, parameter verification, and screening execution will be built in Phase
-          4.
+          Sélectionnez une thèse d'investissement pour configurer et exécuter un nouveau screening.
         </p>
       </Card>
     </PageShell>
@@ -23,11 +24,11 @@ export function ScreeningPage() {
 export function ScreeningHistoryPage() {
   return (
     <PageShell
-      title="Screening History"
-      description="Immutable snapshots of past screening runs, criteria, weights, and results."
+      title="Historique des screenings"
+      description="Photographies immuables des screenings exécutés, critères appliqués, pondérations et résultats."
     >
-      <Card title="Past Screenings">
-        <p class="text-sm text-text-muted">No screening runs recorded yet.</p>
+      <Card title="Screenings archivés">
+        <p class="text-sm text-text-muted">Aucun screening enregistré pour le moment.</p>
       </Card>
     </PageShell>
   );
@@ -39,13 +40,11 @@ export function ScreeningDetailPage() {
   return (
     <PageShell
       title={`Screening #${params.id}`}
-      description="Snapshot of configuration, evaluated companies, and explainable scores."
-      actions={<Badge variant="neutral">Run: {params.id}</Badge>}
+      description="Configuration figée, entreprises évaluées et détail explicable des scores."
+      actions={<Badge variant="neutral">Réf. {params.id}</Badge>}
     >
-      <Card title="Screening Results">
-        <p class="text-sm text-text-muted">
-          Detailed screening output will appear here in Phase 4.
-        </p>
+      <Card title="Résultats du screening">
+        <p class="text-sm text-text-muted">Aucun résultat disponible pour cette référence.</p>
       </Card>
     </PageShell>
   );

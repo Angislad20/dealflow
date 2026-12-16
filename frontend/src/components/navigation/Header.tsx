@@ -20,7 +20,7 @@ export function Header(props: HeaderProps) {
           type="button"
           onClick={() => props.onMenuOpen()}
           class="rounded-sm p-1.5 text-text-muted hover:bg-surface-subtle hover:text-text lg:hidden"
-          aria-label="Open navigation"
+          aria-label="Ouvrir la navigation"
         >
           <Menu size={18} />
         </button>
@@ -32,8 +32,8 @@ export function Header(props: HeaderProps) {
           type="button"
           onClick={() => toggleTheme()}
           class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-sm border border-border text-text-muted transition-colors hover:bg-surface-subtle hover:text-text"
-          aria-label={theme() === "light" ? "Switch to dark theme" : "Switch to light theme"}
-          title={theme() === "light" ? "Dark theme" : "Light theme"}
+          aria-label={theme() === "light" ? "Passer au thème sombre" : "Passer au thème clair"}
+          title={theme() === "light" ? "Thème sombre" : "Thème clair"}
         >
           <Show when={theme() === "light"} fallback={<Sun size={15} />}>
             <Moon size={15} />

@@ -39,7 +39,7 @@ export function Sidebar(props: SidebarProps) {
               DEALFLOW
             </span>
             <span class="block text-[10px] tracking-[0.1em] text-sidebar-muted uppercase">
-              PE Intelligence
+              Private Equity
             </span>
           </div>
         </A>
@@ -47,16 +47,16 @@ export function Sidebar(props: SidebarProps) {
           type="button"
           onClick={() => props.onClose()}
           class="rounded-sm p-1 text-sidebar-muted hover:bg-sidebar-surface hover:text-sidebar-text lg:hidden"
-          aria-label="Close navigation"
+          aria-label="Fermer la navigation"
         >
           <X size={18} />
         </button>
       </div>
 
-      <nav class="flex-1 space-y-6 overflow-y-auto px-3 py-4" aria-label="Main navigation">
+      <nav class="flex-1 space-y-6 overflow-y-auto px-3 py-4" aria-label="Navigation principale">
         <div>
           <p class="mb-2 px-3 text-[11px] font-semibold tracking-[0.12em] text-sidebar-muted/80 uppercase">
-            Workspace
+            Espace de travail
           </p>
           <ul class="space-y-0.5">
             <For each={WORKSPACE_ITEMS}>
@@ -86,7 +86,7 @@ export function Sidebar(props: SidebarProps) {
       </nav>
 
       <div class="border-t border-white/10 px-4 py-3 text-xs text-sidebar-muted">
-        <p class="font-medium text-sidebar-text">West Africa Fund I</p>
+        <p class="font-medium text-sidebar-text">Fonds Afrique de l'Ouest I</p>
         <p class="mt-0.5 text-[11px]">CI · SN · GH</p>
       </div>
     </div>
