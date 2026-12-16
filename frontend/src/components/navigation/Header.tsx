@@ -1,8 +1,10 @@
 import { useLocation } from "@solidjs/router";
-import { Menu, Moon, Sun } from "lucide-solid";
+import { useQueryClient } from "@tanstack/solid-query";
+import { LogOut, Menu, Moon, Sun } from "lucide-solid";
 import { Show } from "solid-js";
 
 import { t } from "../../i18n/translations";
+import { authSession, clearAuthSession } from "../../stores/auth";
 import { displayCurrency, locale, setLocale } from "../../stores/preferences";
 import { theme, toggleTheme } from "../../stores/theme";
 import { getRouteTitle } from "./navItems";
@@ -13,7 +15,13 @@ export interface HeaderProps {
 
 export function Header(props: HeaderProps) {
   const location = useLocation();
+  const queryClient = useQueryClient();
   const title = () => getRouteTitle(location.pathname);
+
+  function handleLogout() {
+    clearAuthSession();
+    queryClient.clear();
+  }
 
   return (
     <header class="flex h-14 shrink-0 items-center justify-between border-b border-border bg-surface px-4 lg:px-6">
@@ -30,6 +38,13 @@ export function Header(props: HeaderProps) {
       </div>
 
       <div class="flex items-center gap-2">
+        <Show when={authSession()}>
+          {(session) => (
+            <span class="hidden max-w-48 truncate rounded-sm border border-border bg-bg/60 px-2.5 py-1 text-[11px] font-medium text-text sm:inline-block">
+              {session().organization.name} · {session().user.full_name}
+            </span>
+          )}
+        </Show>
         <span class="hidden rounded-sm border border-border bg-bg/60 px-2 py-1 text-[11px] font-medium text-text-muted sm:inline-block">
           {displayCurrency()}
         </span>
@@ -52,6 +67,17 @@ export function Header(props: HeaderProps) {
             <Moon size={15} />
           </Show>
         </button>
+        <Show when={authSession()}>
+          <button
+            type="button"
+            onClick={handleLogout}
+            class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-sm border border-border text-text-muted transition-colors hover:border-danger/40 hover:bg-danger-soft hover:text-danger"
+            aria-label={locale() === "en" ? "Sign out" : "Déconnexion"}
+            title={locale() === "en" ? "Sign out" : "Déconnexion"}
+          >
+            <LogOut size={15} />
+          </button>
+        </Show>
       </div>
     </header>
   );

@@ -17,6 +17,7 @@ import {
 } from "../../services/format";
 import { createDeal } from "../../services/pipeline";
 import { getRankings, listScreenings, type ReliabilityLevel } from "../../services/screenings";
+import { getAccessToken } from "../../stores/auth";
 
 function scoreBadgeVariant(score: number): BadgeVariant {
   if (score >= 75) return "success";
@@ -117,6 +118,21 @@ export function RankingsPage() {
     return `${API_BASE_URL}/rankings/export?${params.toString()}`;
   }
 
+  async function handleExportExcel() {
+    const token = getAccessToken();
+    const res = await fetch(exportHref(), {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) return;
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "dealflow_classement.xlsx";
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <PageShell
       title={t("rank.title")}
@@ -124,14 +140,10 @@ export function RankingsPage() {
       actions={
         <>
           <Show when={rankingsQuery.data?.screening_run}>
-            <a
-              href={exportHref()}
-              download="dealflow_classement.xlsx"
-              class="inline-flex h-8 items-center gap-1.5 rounded-sm border border-border-strong bg-surface px-3 text-xs font-medium text-text hover:bg-surface-subtle"
-            >
+            <Button variant="secondary" size="sm" onClick={() => void handleExportExcel()}>
               <Download size={13} />
               Excel
-            </a>
+            </Button>
           </Show>
           <Button size="sm" disabled={selectedIds().length < 2} onClick={handleCompare}>
             <Columns2 size={14} />
