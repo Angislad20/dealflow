@@ -1,11 +1,16 @@
 import type { RouteSectionProps } from "@solidjs/router";
-import { createSignal } from "solid-js";
+import { createSignal, onMount } from "solid-js";
 
 import { Header } from "../../components/navigation/Header";
 import { Sidebar } from "../../components/navigation/Sidebar";
+import { refreshFxRates } from "../../stores/preferences";
 
 export function AppLayout(props: RouteSectionProps) {
   const [mobileOpen, setMobileOpen] = createSignal(false);
+
+  onMount(() => {
+    void refreshFxRates();
+  });
 
   return (
     <div class="flex min-h-screen bg-bg text-text">
