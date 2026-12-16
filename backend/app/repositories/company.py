@@ -15,8 +15,10 @@ class CompanyRepository:
         *,
         country: str | None = None,
         sector: str | None = None,
+        currency: str | None = None,
+        validation_status: str | None = None,
         search: str | None = None,
-        limit: int = 50,
+        limit: int | None = 50,
         offset: int = 0,
     ) -> tuple[list[Company], int]:
         filters = []
@@ -24,6 +26,10 @@ class CompanyRepository:
             filters.append(Company.country == country.strip().upper())
         if sector:
             filters.append(Company.sector == sector.strip().lower())
+        if currency:
+            filters.append(Company.currency == currency.strip().upper())
+        if validation_status:
+            filters.append(Company.validation_status == validation_status.strip().lower())
         if search:
             pattern = f"%{search.strip()}%"
             filters.append(Company.name.ilike(pattern))
@@ -36,9 +42,9 @@ class CompanyRepository:
             .where(*filters)
             .options(selectinload(Company.financial_records))
             .order_by(Company.name.asc())
-            .limit(limit)
-            .offset(offset)
         )
+        if limit is not None:
+            stmt = stmt.limit(limit).offset(offset)
         items = list((await session.execute(stmt)).scalars().all())
         return items, total
 

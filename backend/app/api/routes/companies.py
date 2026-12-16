@@ -1,12 +1,13 @@
 import uuid
-from typing import Annotated
+from decimal import Decimal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from fastapi.responses import Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.models.enums import Sector
+from app.models.enums import Sector, ValidationStatus
 from app.schemas.company import (
     CompanyCreate,
     CompanyDetail,
@@ -27,7 +28,14 @@ async def list_companies(
     db: Annotated[AsyncSession, Depends(get_db)],
     country: Annotated[str | None, Query(min_length=2, max_length=2)] = None,
     sector: Sector | None = None,
+    currency: Annotated[str | None, Query(min_length=3, max_length=3)] = None,
+    validation_status: ValidationStatus | None = None,
     search: Annotated[str | None, Query(max_length=120)] = None,
+    min_revenue: Annotated[Decimal | None, Query(ge=0)] = None,
+    min_ebitda_margin: Annotated[Decimal | None, Query(ge=-100, le=100)] = None,
+    incomplete_only: bool = False,
+    sort_by: Literal["name", "country", "revenue", "ebitda", "ebitda_margin"] = "name",
+    sort_dir: Literal["asc", "desc"] = "asc",
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> CompanyListResponse:
@@ -35,7 +43,14 @@ async def list_companies(
         db,
         country=country,
         sector=sector.value if sector is not None else None,
+        currency=currency,
+        validation_status=validation_status.value if validation_status is not None else None,
         search=search,
+        min_revenue=min_revenue,
+        min_ebitda_margin=min_ebitda_margin,
+        incomplete_only=incomplete_only,
+        sort_by=sort_by,
+        sort_dir=sort_dir,
         limit=limit,
         offset=offset,
     )

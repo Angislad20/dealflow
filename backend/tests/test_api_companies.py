@@ -179,3 +179,66 @@ async def test_import_french_semicolon_csv_and_excel_and_template(
     )
     assert xlsx_resp.status_code == 200
     assert xlsx_resp.json()["imported"] == 1
+
+
+async def test_advanced_filters_and_sorting(async_client: AsyncClient) -> None:
+    await async_client.post(
+        "/api/v1/companies",
+        json={
+            "name": "High Margin Co",
+            "country": "CI",
+            "sector": "energy",
+            "currency": "USD",
+            "validation_status": "verified",
+            "financial_records": [
+                {
+                    "fiscal_year": 2025,
+                    "currency": "USD",
+                    "revenue": "40000000",
+                    "ebitda": "12000000",
+                    "net_income": "6000000",
+                }
+            ],
+        },
+    )
+    await async_client.post(
+        "/api/v1/companies",
+        json={
+            "name": "Partial Data Co",
+            "country": "SN",
+            "sector": "agro_industry",
+            "currency": "XOF",
+            "validation_status": "flagged",
+            "financial_records": [
+                {
+                    "fiscal_year": 2025,
+                    "currency": "XOF",
+                    "revenue": "10000000",
+                    "ebitda": None,
+                }
+            ],
+        },
+    )
+
+    margin_filtered = (
+        await async_client.get("/api/v1/companies", params={"min_ebitda_margin": "25"})
+    ).json()
+    assert margin_filtered["total"] == 1
+    assert margin_filtered["items"][0]["name"] == "High Margin Co"
+
+    incomplete = (
+        await async_client.get("/api/v1/companies", params={"incomplete_only": "true"})
+    ).json()
+    assert incomplete["total"] == 1
+    assert incomplete["items"][0]["name"] == "Partial Data Co"
+
+    sorted_desc = (
+        await async_client.get(
+            "/api/v1/companies",
+            params={"sort_by": "revenue", "sort_dir": "desc"},
+        )
+    ).json()
+    assert [item["name"] for item in sorted_desc["items"]] == [
+        "High Margin Co",
+        "Partial Data Co",
+    ]
