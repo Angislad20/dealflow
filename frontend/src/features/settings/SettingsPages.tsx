@@ -18,27 +18,6 @@ const LANGUAGES: { code: Locale; label: string }[] = [
   { code: "en", label: "English" },
 ];
 
-export function DataSourcesPage() {
-  return (
-    <PageShell
-      title={t("nav.dataSources")}
-      description={
-        locale() === "en"
-          ? "Manage Excel/CSV imports, PDF reports, and authorized public registries."
-          : "Gestion des imports Excel/CSV, rapports PDF et registres publics autorisés."
-      }
-    >
-      <Card title={locale() === "en" ? "Connected Sources" : "Sources connectées"}>
-        <p class="text-sm text-text-muted">
-          {locale() === "en"
-            ? "Every imported record retains its provenance, reference date, and validation status."
-            : "Chaque donnée importée conserve sa provenance, sa date et son statut de validation."}
-        </p>
-      </Card>
-    </PageShell>
-  );
-}
-
 export function PreferencesPage() {
   return (
     <PageShell title={t("prefs.title")} description={t("prefs.subtitle")}>
