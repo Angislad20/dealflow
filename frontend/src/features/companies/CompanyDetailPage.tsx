@@ -24,6 +24,7 @@ import {
 import { analyzeCompany, listCompanyAnalyses } from "../../services/intelligence";
 import { createDeal } from "../../services/pipeline";
 import { listCompanyScreenings } from "../../services/screenings";
+import { CompanyDocumentsTab } from "./CompanyDocumentsTab";
 
 type CompanyTab = "overview" | "financials" | "documents" | "ai_analysis" | "screening_history";
 
@@ -476,14 +477,7 @@ export function CompanyDetailPage() {
               </Match>
 
               <Match when={activeTab() === "documents"}>
-                <Card
-                  title="Documents financiers et juridiques"
-                  subtitle="Rapports annuels, états financiers audités et mémos d'investissement"
-                >
-                  <p class="text-sm text-text-muted">
-                    Aucun document associé à cette entreprise pour le moment.
-                  </p>
-                </Card>
+                <CompanyDocumentsTab companyId={params.id} />
               </Match>
 
               <Match when={activeTab() === "ai_analysis"}>

@@ -39,6 +39,7 @@ frontend/coverage/
 *.log
 .DS_Store
 Thumbs.db
+backend/uploads/
 
 # Editors
 .idea/
