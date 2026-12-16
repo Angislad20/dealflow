@@ -1,0 +1,370 @@
+import json
+import uuid
+from decimal import Decimal
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from app.models import AIAnalysis, Company, FinancialRecord
+from app.schemas.intelligence import (
+    AIAnalysisRead,
+    AnalyzeCompanyRequest,
+    ChatRequest,
+    ChatResponse,
+    SourceCitation,
+)
+from app.services.intelligence.provider import LLMProvider, get_live_llm_provider
+
+COUNTRY_NAMES = {"CI": "Côte d'Ivoire", "SN": "Sénégal", "GH": "Ghana"}
+SECTOR_NAMES = {
+    "agro_industry": "Agro-industrie",
+    "tech_telecom": "Technologies & Télécommunications",
+    "manufacturing": "Industrie & Manufacturing",
+    "energy": "Énergie",
+    "healthcare": "Santé",
+    "financial_services": "Services financiers",
+    "logistics_transport": "Logistique & Transport",
+}
+
+
+def _fmt_money(value: Decimal | None, currency: str) -> str:
+    if value is None:
+        return "non renseigné"
+    if abs(value) >= Decimal("1000000"):
+        return f"{(value / Decimal('1000000')):.1f}M {currency}"
+    return f"{value:.0f} {currency}"
+
+
+def _build_sources(
+    company: Company,
+    records: list[FinancialRecord],
+    document_title: str | None = None,
+) -> list[SourceCitation]:
+    sources = [
+        SourceCitation(
+            label=f"Fiche entreprise — {company.name}",
+            source_type=company.source_type,
+            reference=f"{company.source_name} ({company.validation_status})",
+        )
+    ]
+    for rec in records[:3]:
+        sources.append(
+            SourceCitation(
+                label=f"États financiers {rec.fiscal_year}",
+                source_type=rec.source_type,
+                reference=f"{rec.source_name} · Devise {rec.currency}",
+            )
+        )
+    if document_title:
+        sources.append(
+            SourceCitation(
+                label=f"Document analysé — {document_title}",
+                source_type="document",
+                reference=document_title,
+            )
+        )
+    return sources
+
+
+def _grounded_analysis_payload(
+    company: Company,
+    records: list[FinancialRecord],
+    document_title: str | None,
+    document_excerpt: str | None,
+) -> dict[str, Any]:
+    country = COUNTRY_NAMES.get(company.country.upper(), company.country.upper())
+    sector = SECTOR_NAMES.get(company.sector, company.sector)
+    latest = records[0] if records else None
+    previous = records[1] if len(records) >= 2 else None
+
+    rec_currency = latest.currency if latest else company.currency
+    rev_str = _fmt_money(latest.revenue if latest else None, rec_currency)
+    ebitda_str = _fmt_money(latest.ebitda if latest else None, rec_currency)
+
+    margin_note = "marge EBITDA non calculable faute de données complètes"
+    margin_val: Decimal | None = None
+    if latest and latest.revenue and latest.ebitda and latest.revenue > 0:
+        margin_val = (latest.ebitda / latest.revenue) * Decimal("100")
+        margin_note = f"marge EBITDA de {margin_val:.1f}%"
+
+    growth_note: str | None = None
+    if latest and previous and latest.revenue and previous.revenue and previous.revenue > 0:
+        growth = ((latest.revenue - previous.revenue) / previous.revenue) * Decimal("100")
+        growth_note = (
+            f"croissance annuelle du CA de {growth:.1f}% "
+            f"entre {previous.fiscal_year} et {latest.fiscal_year}"
+        )
+
+    summary_parts = [
+        f"{company.name} opère dans le secteur {sector} en {country}",
+        f"avec un CA récent de {rev_str}, un EBITDA de {ebitda_str} ({margin_note}).",
+    ]
+    if growth_note:
+        summary_parts.append(f"La trajectoire montre une {growth_note}.")
+    if document_title:
+        summary_parts.append(
+            f"L'extrait documentaire « {document_title} » a été intégré à l'analyse."
+        )
+
+    opportunities = [
+        f"Consolidation de la position régionale ({sector}) en {country} et Afrique de l'Ouest.",
+    ]
+    if growth_note:
+        opportunities.append(f"Poursuite de la dynamique de croissance observée ({growth_note}).")
+    if margin_val is not None and margin_val >= Decimal("20"):
+        opportunities.append(
+            "Capacité d'autofinancement élevée permettant une expansion capex ou M&A."
+        )
+
+    risks: list[str] = []
+    if latest and latest.total_debt and latest.ebitda and latest.ebitda > 0:
+        leverage = latest.total_debt / latest.ebitda
+        if leverage > Decimal("3"):
+            risks.append(
+                f"Levier financier élevé ({leverage:.2f}x EBITDA) à encadrer en structuration."
+            )
+    if company.validation_status != "verified":
+        risks.append(
+            f"Statut de validation des données « {company.validation_status} » : audit requis."
+        )
+    if not latest or latest.net_income is None or latest.ebitda is None:
+        risks.append("Certaines métriques financières restent manquantes et nécessitent une revue.")
+    if not risks:
+        risks.append(
+            "Exposition macroéconomique régionale et dépendance aux clients/fournisseurs clés."
+        )
+
+    signals = [
+        f"Base de données : {len(records)} exercice(s) financier(s) historisé(s).",
+    ]
+    if company.employee_count is not None:
+        signals.append(f"Organisation structurée ({company.employee_count} collaborateurs).")
+    if document_excerpt:
+        excerpt_preview = document_excerpt.strip().replace("\n", " ")[:160]
+        signals.append(f"Extrait documentaire relevé : « {excerpt_preview}... »")
+
+    return {
+        "summary": " ".join(summary_parts),
+        "business_model": company.description
+        or f"Acteur du secteur {sector} implanté en {country} (description détaillée à compléter).",
+        "competitive_position": (
+            f"Positionnement dans le secteur {sector} ({country}) "
+            f"soutenu par {margin_note} sur le dernier exercice disponible."
+        ),
+        "growth_opportunities": opportunities,
+        "operational_risks": risks,
+        "strategic_signals": signals,
+    }
+
+
+class IntelligenceService:
+    def __init__(self, provider: LLMProvider | None = None) -> None:
+        self._explicit_provider = provider
+
+    def _resolve_provider(self) -> LLMProvider | None:
+        return self._explicit_provider or get_live_llm_provider()
+
+    async def _load_company(self, session: AsyncSession, company_id: uuid.UUID) -> Company | None:
+        stmt = (
+            select(Company)
+            .where(Company.id == company_id)
+            .options(selectinload(Company.financial_records))
+        )
+        return (await session.execute(stmt)).scalar_one_or_none()
+
+    async def analyze_company(
+        self,
+        session: AsyncSession,
+        payload: AnalyzeCompanyRequest,
+    ) -> AIAnalysisRead | None:
+        company = await self._load_company(session, payload.company_id)
+        if company is None:
+            return None
+
+        records = sorted(company.financial_records, key=lambda r: r.fiscal_year, reverse=True)
+        sources = _build_sources(company, records, payload.document_title)
+        analysis_type = "document" if payload.document_excerpt else "qualitative"
+
+        provider = self._resolve_provider()
+        provider_name = "grounded-engine"
+        model_name = "dealflow-grounded-v1"
+        structured = _grounded_analysis_payload(
+            company, records, payload.document_title, payload.document_excerpt
+        )
+
+        if provider is not None:
+            system_prompt = (
+                "Tu es un analyste Private Equity senior. Réponds UNIQUEMENT en JSON valide "
+                "en français avec les clés : summary, business_model, competitive_position, "
+                "growth_opportunities, operational_risks, strategic_signals. "
+                "N'invente JAMAIS aucun chiffre financier absent du contexte."
+            )
+            context = {
+                "company": {
+                    "name": company.name,
+                    "country": company.country,
+                    "sector": company.sector,
+                    "description": company.description,
+                    "founded_year": company.founded_year,
+                    "employee_count": company.employee_count,
+                    "validation_status": company.validation_status,
+                },
+                "financials": [
+                    {
+                        "fiscal_year": r.fiscal_year,
+                        "currency": r.currency,
+                        "revenue": str(r.revenue) if r.revenue is not None else None,
+                        "ebitda": str(r.ebitda) if r.ebitda is not None else None,
+                        "net_income": str(r.net_income) if r.net_income is not None else None,
+                        "total_debt": str(r.total_debt) if r.total_debt is not None else None,
+                    }
+                    for r in records[:3]
+                ],
+                "document_title": payload.document_title,
+                "document_excerpt": payload.document_excerpt,
+            }
+            try:
+                llm_res = await provider.complete(
+                    system_prompt=system_prompt,
+                    user_prompt=json.dumps(context, ensure_ascii=False),
+                    json_mode=True,
+                )
+                parsed = json.loads(llm_res.content)
+                if isinstance(parsed, dict) and "summary" in parsed:
+                    structured = {
+                        "summary": str(parsed.get("summary", structured["summary"])),
+                        "business_model": str(
+                            parsed.get("business_model", structured["business_model"])
+                        ),
+                        "competitive_position": str(
+                            parsed.get("competitive_position", structured["competitive_position"])
+                        ),
+                        "growth_opportunities": list(
+                            parsed.get("growth_opportunities", structured["growth_opportunities"])
+                        ),
+                        "operational_risks": list(
+                            parsed.get("operational_risks", structured["operational_risks"])
+                        ),
+                        "strategic_signals": list(
+                            parsed.get("strategic_signals", structured["strategic_signals"])
+                        ),
+                    }
+                    provider_name = llm_res.provider_name
+                    model_name = llm_res.model_name
+            except Exception:
+                # Fallback to deterministic grounded synthesis if external LLM fails
+                pass
+
+        record = AIAnalysis(
+            company_id=company.id,
+            analysis_type=analysis_type,
+            provider_name=provider_name,
+            model_name=model_name,
+            summary=structured["summary"],
+            business_model=structured["business_model"],
+            competitive_position=structured["competitive_position"],
+            growth_opportunities=structured["growth_opportunities"],
+            operational_risks=structured["operational_risks"],
+            strategic_signals=structured["strategic_signals"],
+            sources=[source.model_dump() for source in sources],
+        )
+        session.add(record)
+        await session.commit()
+        await session.refresh(record)
+        return AIAnalysisRead.model_validate(record)
+
+    async def list_company_analyses(
+        self, session: AsyncSession, company_id: uuid.UUID
+    ) -> list[AIAnalysisRead]:
+        stmt = (
+            select(AIAnalysis)
+            .where(AIAnalysis.company_id == company_id)
+            .order_by(AIAnalysis.created_at.desc())
+        )
+        rows = list((await session.execute(stmt)).scalars().all())
+        return [AIAnalysisRead.model_validate(item) for item in rows]
+
+    async def chat(
+        self,
+        session: AsyncSession,
+        payload: ChatRequest,
+    ) -> ChatResponse:
+        citations: list[SourceCitation] = []
+        context_lines: list[str] = []
+
+        if payload.company_id is not None:
+            company = await self._load_company(session, payload.company_id)
+            if company is not None:
+                records = sorted(
+                    company.financial_records, key=lambda r: r.fiscal_year, reverse=True
+                )
+                citations = _build_sources(company, records)
+                latest = records[0] if records else None
+                rec_currency = latest.currency if latest else company.currency
+                context_lines.append(
+                    f"Entreprise : {company.name} ({company.country}, {company.sector}). "
+                    f"CA : {_fmt_money(latest.revenue if latest else None, rec_currency)}, "
+                    f"EBITDA : {_fmt_money(latest.ebitda if latest else None, rec_currency)}, "
+                    f"Dette : {_fmt_money(latest.total_debt if latest else None, rec_currency)}"
+                    "."
+                )
+                if company.description:
+                    context_lines.append(f"Activité : {company.description}")
+        else:
+            stmt = select(Company).options(selectinload(Company.financial_records)).limit(15)
+            companies = list((await session.execute(stmt)).scalars().all())
+            citations.append(
+                SourceCitation(
+                    label=f"Base DEALFLOW ({len(companies)} entreprises)",
+                    source_type="database",
+                    reference="Univers d'entreprises enregistré",
+                )
+            )
+            for comp in companies:
+                recs = sorted(comp.financial_records, key=lambda r: r.fiscal_year, reverse=True)
+                latest = recs[0] if recs else None
+                rec_currency = latest.currency if latest else comp.currency
+                context_lines.append(
+                    f"- {comp.name} ({comp.country}, {comp.sector}) : "
+                    f"CA {_fmt_money(latest.revenue if latest else None, rec_currency)}, "
+                    f"EBITDA {_fmt_money(latest.ebitda if latest else None, rec_currency)}"
+                )
+
+        provider = self._resolve_provider()
+        if provider is not None:
+            system_prompt = (
+                "Tu es l'assistant d'investissement DEALFLOW pour des équipes Private Equity. "
+                "Réponds en français de façon concise et factuelle en t'appuyant uniquement "
+                "sur le contexte fourni. N'invente jamais de données financières."
+            )
+            try:
+                llm_res = await provider.complete(
+                    system_prompt=system_prompt,
+                    user_prompt=(
+                        f"Contexte disponible :\n{chr(10).join(context_lines)}\n\n"
+                        f"Question de l'analyste : {payload.question}"
+                    ),
+                )
+                return ChatResponse(
+                    answer=llm_res.content,
+                    citations=citations,
+                    provider_name=llm_res.provider_name,
+                    model_name=llm_res.model_name,
+                )
+            except Exception:
+                pass
+
+        fallback_answer = (
+            f"Synthèse basée exclusivement sur les données disponibles pour votre question "
+            f"« {payload.question} » :\n\n"
+            + ("\n".join(context_lines) if context_lines else "Aucune donnée enregistrée.")
+            + "\n\nNote : configurez LLM_API_KEY côté backend pour activer un LLM en direct."
+        )
+        return ChatResponse(
+            answer=fallback_answer,
+            citations=citations,
+            provider_name="grounded-engine",
+            model_name="dealflow-grounded-v1",
+        )

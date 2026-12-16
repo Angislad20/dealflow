@@ -16,6 +16,11 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://dealflow:dealflow@localhost:5432/dealflow"
     sql_echo: bool = False
 
+    llm_provider: str = "openai"
+    llm_api_key: str = ""
+    llm_model: str = "gpt-4o-mini"
+    llm_base_url: str = "https://api.openai.com/v1"
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
