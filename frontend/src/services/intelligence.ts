@@ -26,11 +26,13 @@ export interface AnalyzeCompanyPayload {
   company_id: string;
   document_title?: string | null;
   document_excerpt?: string | null;
+  language?: "fr" | "en";
 }
 
 export interface ChatPayload {
   question: string;
   company_id?: string | null;
+  language?: "fr" | "en";
 }
 
 export interface ChatResponse {

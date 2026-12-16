@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -14,6 +15,7 @@ class AnalyzeCompanyRequest(BaseModel):
     company_id: uuid.UUID
     document_title: str | None = Field(default=None, max_length=255)
     document_excerpt: str | None = Field(default=None, max_length=15000)
+    language: Literal["fr", "en"] = "fr"
 
 
 class AIAnalysisRead(BaseModel):
@@ -37,6 +39,7 @@ class AIAnalysisRead(BaseModel):
 class ChatRequest(BaseModel):
     question: str = Field(min_length=2, max_length=2000)
     company_id: uuid.UUID | None = None
+    language: Literal["fr", "en"] = "fr"
 
 
 class ChatResponse(BaseModel):

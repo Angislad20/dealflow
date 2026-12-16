@@ -198,11 +198,16 @@ class IntelligenceService:
         )
 
         if provider is not None:
+            lang_instruction = (
+                "in clear institutional English"
+                if payload.language == "en"
+                else "en français institutionnel"
+            )
             system_prompt = (
-                "Tu es un analyste Private Equity senior. Réponds UNIQUEMENT en JSON valide "
-                "en français avec les clés : summary, business_model, competitive_position, "
+                f"You are a senior Private Equity analyst. Respond ONLY in valid JSON "
+                f"{lang_instruction} with keys: summary, business_model, competitive_position, "
                 "growth_opportunities, operational_risks, strategic_signals. "
-                "N'invente JAMAIS aucun chiffre financier absent du contexte."
+                "NEVER invent any financial figure absent from the provided context."
             )
             context = {
                 "company": {
@@ -336,10 +341,15 @@ class IntelligenceService:
 
         provider = self._resolve_provider()
         if provider is not None:
+            lang_instruction = (
+                "in concise institutional English"
+                if payload.language == "en"
+                else "en français de façon concise et factuelle"
+            )
             system_prompt = (
-                "Tu es l'assistant d'investissement DEALFLOW pour des équipes Private Equity. "
-                "Réponds en français de façon concise et factuelle en t'appuyant uniquement "
-                "sur le contexte fourni. N'invente jamais de données financières."
+                f"You are the DEALFLOW investment assistant for Private Equity teams. "
+                f"Respond {lang_instruction}, grounded strictly in the provided context. "
+                "Never invent financial figures."
             )
             try:
                 llm_res = await provider.complete(
