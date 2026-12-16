@@ -1,15 +1,22 @@
+import { locale } from "../stores/preferences";
 import { apiFetch } from "./api";
 import type { Sector } from "./companies";
 
 export type DealStage = "identified" | "to_review" | "shortlisted" | "deep_dive" | "rejected";
 
-export const DEAL_STAGES: { id: DealStage; label: string }[] = [
-  { id: "identified", label: "Identifiée" },
-  { id: "to_review", label: "À examiner" },
-  { id: "shortlisted", label: "Présélectionnée" },
-  { id: "deep_dive", label: "En analyse approfondie" },
-  { id: "rejected", label: "Rejetée" },
+export const DEAL_STAGES: { id: DealStage; label: string; labelEn: string }[] = [
+  { id: "identified", label: "Identifiée", labelEn: "Identified" },
+  { id: "to_review", label: "À examiner", labelEn: "To Review" },
+  { id: "shortlisted", label: "Présélectionnée", labelEn: "Shortlisted" },
+  { id: "deep_dive", label: "En analyse approfondie", labelEn: "Deep Dive" },
+  { id: "rejected", label: "Rejetée", labelEn: "Rejected" },
 ];
+
+export function formatDealStage(stage: DealStage): string {
+  const found = DEAL_STAGES.find((item) => item.id === stage);
+  if (!found) return stage;
+  return locale() === "en" ? found.labelEn : found.label;
+}
 
 export interface DealEvent {
   id: string;

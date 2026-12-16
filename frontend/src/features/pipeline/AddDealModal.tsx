@@ -7,9 +7,11 @@ import { listCompanies } from "../../services/companies";
 import {
   DEAL_STAGES,
   createDeal,
+  formatDealStage,
   type DealCreatePayload,
   type DealStage,
 } from "../../services/pipeline";
+import { locale } from "../../stores/preferences";
 
 export interface AddDealModalProps {
   open: boolean;
@@ -18,6 +20,7 @@ export interface AddDealModalProps {
 
 export function AddDealModal(props: AddDealModalProps) {
   const queryClient = useQueryClient();
+  const isEn = () => locale() === "en";
 
   const [companyId, setCompanyId] = createSignal("");
   const [stage, setStage] = createSignal<DealStage>("identified");
@@ -50,7 +53,7 @@ export function AddDealModal(props: AddDealModalProps) {
   function handleSubmit(event: SubmitEvent) {
     event.preventDefault();
     if (!companyId()) {
-      setError("Veuillez sélectionner une entreprise.");
+      setError(isEn() ? "Please select a company." : "Veuillez sélectionner une entreprise.");
       return;
     }
     setError(null);
@@ -73,13 +76,13 @@ export function AddDealModal(props: AddDealModalProps) {
         >
           <div class="flex items-center justify-between border-b border-border px-5 py-3.5">
             <h3 id="add-deal-title" class="text-sm font-semibold text-text">
-              Ajouter une opportunité au pipeline
+              {isEn() ? "Add opportunity to pipeline" : "Ajouter une opportunité au pipeline"}
             </h3>
             <button
               type="button"
               onClick={() => props.onClose()}
               class="rounded-sm p-1 text-text-muted hover:bg-surface-subtle hover:text-text"
-              aria-label="Fermer la fenêtre"
+              aria-label={isEn() ? "Close dialog" : "Fermer la fenêtre"}
             >
               <X size={16} />
             </button>
@@ -94,7 +97,7 @@ export function AddDealModal(props: AddDealModalProps) {
 
             <div class="flex flex-col gap-1.5">
               <label for="deal-company" class="text-xs font-medium text-text">
-                Entreprise *
+                {isEn() ? "Company *" : "Entreprise *"}
               </label>
               <select
                 id="deal-company"
@@ -103,7 +106,9 @@ export function AddDealModal(props: AddDealModalProps) {
                 required
                 class="h-9 rounded-sm border border-border-strong bg-surface px-3 text-sm text-text focus:border-accent focus:outline-none"
               >
-                <option value="">Sélectionner une entreprise...</option>
+                <option value="">
+                  {isEn() ? "Select a company..." : "Sélectionner une entreprise..."}
+                </option>
                 <For each={companiesQuery.data?.items ?? []}>
                   {(company) => (
                     <option value={company.id}>
@@ -117,7 +122,7 @@ export function AddDealModal(props: AddDealModalProps) {
             <div class="grid gap-3 sm:grid-cols-2">
               <div class="flex flex-col gap-1.5">
                 <label for="deal-stage" class="text-xs font-medium text-text">
-                  Étape initiale
+                  {isEn() ? "Initial stage" : "Étape initiale"}
                 </label>
                 <select
                   id="deal-stage"
@@ -126,14 +131,14 @@ export function AddDealModal(props: AddDealModalProps) {
                   class="h-9 rounded-sm border border-border-strong bg-surface px-3 text-sm text-text focus:border-accent focus:outline-none"
                 >
                   <For each={DEAL_STAGES}>
-                    {(item) => <option value={item.id}>{item.label}</option>}
+                    {(item) => <option value={item.id}>{formatDealStage(item.id)}</option>}
                   </For>
                 </select>
               </div>
 
               <Input
-                label="Responsable"
-                placeholder="ex. A. Koné"
+                label={isEn() ? "Owner" : "Responsable"}
+                placeholder={isEn() ? "e.g. A. Koné" : "ex. A. Koné"}
                 value={ownerName()}
                 onInput={(e) => setOwnerName(e.currentTarget.value)}
               />
@@ -141,24 +146,34 @@ export function AddDealModal(props: AddDealModalProps) {
 
             <div class="flex flex-col gap-1.5">
               <label for="deal-notes" class="text-xs font-medium text-text">
-                Notes d'analyse
+                {isEn() ? "Analysis notes" : "Notes d'analyse"}
               </label>
               <textarea
                 id="deal-notes"
                 rows={3}
                 value={notes()}
                 onInput={(e) => setNotes(e.currentTarget.value)}
-                placeholder="Thèse d'entrée, prochaines étapes ou points à vérifier..."
+                placeholder={
+                  isEn()
+                    ? "Entry thesis, next steps, or diligence items..."
+                    : "Thèse d'entrée, prochaines étapes ou points à vérifier..."
+                }
                 class="w-full rounded-sm border border-border-strong bg-surface px-3 py-2 text-sm text-text focus:border-accent focus:outline-none"
               />
             </div>
 
             <div class="flex justify-end gap-2 border-t border-border pt-4">
               <Button variant="secondary" onClick={() => props.onClose()}>
-                Annuler
+                {isEn() ? "Cancel" : "Annuler"}
               </Button>
               <Button type="submit" disabled={mutation.isPending}>
-                {mutation.isPending ? "Ajout..." : "Ajouter au pipeline"}
+                {mutation.isPending
+                  ? isEn()
+                    ? "Adding..."
+                    : "Ajout..."
+                  : isEn()
+                    ? "Add to pipeline"
+                    : "Ajouter au pipeline"}
               </Button>
             </div>
           </form>

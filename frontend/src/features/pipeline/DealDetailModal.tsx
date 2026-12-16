@@ -4,15 +4,17 @@ import { ExternalLink, Trash2, X } from "lucide-solid";
 import { For, Show, createEffect, createSignal } from "solid-js";
 
 import { Button, Input } from "../../components/ui";
-import { SECTOR_LABELS, formatCountry } from "../../services/format";
+import { formatCountry, formatSector } from "../../services/format";
 import {
   DEAL_STAGES,
   deleteDeal,
+  formatDealStage,
   updateDeal,
   type Deal,
   type DealStage,
   type DealUpdatePayload,
 } from "../../services/pipeline";
+import { locale } from "../../stores/preferences";
 
 export interface DealDetailModalProps {
   deal: Deal | null;
@@ -20,7 +22,7 @@ export interface DealDetailModalProps {
 }
 
 function formatDate(iso: string): string {
-  return new Date(iso).toLocaleString("fr-FR", {
+  return new Date(iso).toLocaleString(locale() === "en" ? "en-US" : "fr-FR", {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -31,6 +33,7 @@ function formatDate(iso: string): string {
 
 export function DealDetailModal(props: DealDetailModalProps) {
   const queryClient = useQueryClient();
+  const isEn = () => locale() === "en";
 
   const [stage, setStage] = createSignal<DealStage>("identified");
   const [ownerName, setOwnerName] = createSignal("");
@@ -70,7 +73,11 @@ export function DealDetailModal(props: DealDetailModalProps) {
   function handleSave(event: SubmitEvent) {
     event.preventDefault();
     if (stage() === "rejected" && !rejectionReason().trim()) {
-      setError("Veuillez indiquer une justification pour le rejet de l'opportunité.");
+      setError(
+        isEn()
+          ? "Please provide a reason for rejecting this opportunity."
+          : "Veuillez indiquer une justification pour le rejet de l'opportunité.",
+      );
       return;
     }
     setError(null);
@@ -98,15 +105,15 @@ export function DealDetailModal(props: DealDetailModalProps) {
                   {deal().company_name}
                 </h3>
                 <p class="mt-0.5 text-xs text-text-muted">
-                  {formatCountry(deal().company_country)} · {SECTOR_LABELS[deal().company_sector]} ·
-                  Entrée le {formatDate(deal().created_at)}
+                  {formatCountry(deal().company_country)} · {formatSector(deal().company_sector)} ·{" "}
+                  {isEn() ? "Added on" : "Entrée le"} {formatDate(deal().created_at)}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => props.onClose()}
                 class="rounded-sm p-1 text-text-muted hover:bg-surface-subtle hover:text-text"
-                aria-label="Fermer la fenêtre"
+                aria-label={isEn() ? "Close dialog" : "Fermer la fenêtre"}
               >
                 <X size={16} />
               </button>
@@ -118,7 +125,8 @@ export function DealDetailModal(props: DealDetailModalProps) {
                   href={`/companies/${deal().company_id}`}
                   class="inline-flex items-center gap-1 font-medium text-accent hover:underline"
                 >
-                  Ouvrir la fiche entreprise <ExternalLink size={12} />
+                  {isEn() ? "Open company profile" : "Ouvrir la fiche entreprise"}{" "}
+                  <ExternalLink size={12} />
                 </A>
                 <Show when={deal().screening_run_id}>
                   {(runId) => (
@@ -126,7 +134,8 @@ export function DealDetailModal(props: DealDetailModalProps) {
                       href={`/screening/${runId()}`}
                       class="inline-flex items-center gap-1 font-medium text-accent hover:underline"
                     >
-                      Voir le screening associé <ExternalLink size={12} />
+                      {isEn() ? "View linked screening" : "Voir le screening associé"}{" "}
+                      <ExternalLink size={12} />
                     </A>
                   )}
                 </Show>
@@ -142,7 +151,7 @@ export function DealDetailModal(props: DealDetailModalProps) {
                 <div class="grid gap-3 sm:grid-cols-2">
                   <div class="flex flex-col gap-1.5">
                     <label for="edit-deal-stage" class="text-xs font-medium text-text">
-                      Étape du pipeline
+                      {isEn() ? "Pipeline stage" : "Étape du pipeline"}
                     </label>
                     <select
                       id="edit-deal-stage"
@@ -151,13 +160,13 @@ export function DealDetailModal(props: DealDetailModalProps) {
                       class="h-9 rounded-sm border border-border-strong bg-surface px-3 text-sm text-text focus:border-accent focus:outline-none"
                     >
                       <For each={DEAL_STAGES}>
-                        {(item) => <option value={item.id}>{item.label}</option>}
+                        {(item) => <option value={item.id}>{formatDealStage(item.id)}</option>}
                       </For>
                     </select>
                   </div>
 
                   <Input
-                    label="Responsable"
+                    label={isEn() ? "Owner" : "Responsable"}
                     value={ownerName()}
                     onInput={(e) => setOwnerName(e.currentTarget.value)}
                   />
@@ -165,7 +174,7 @@ export function DealDetailModal(props: DealDetailModalProps) {
 
                 <div class="flex flex-col gap-1.5">
                   <label for="edit-deal-notes" class="text-xs font-medium text-text">
-                    Notes et commentaires
+                    {isEn() ? "Notes & comments" : "Notes et commentaires"}
                   </label>
                   <textarea
                     id="edit-deal-notes"
@@ -179,14 +188,18 @@ export function DealDetailModal(props: DealDetailModalProps) {
                 <Show when={stage() === "rejected" || rejectionReason()}>
                   <div class="flex flex-col gap-1.5">
                     <label for="edit-rejection-reason" class="text-xs font-medium text-danger">
-                      Justification du rejet *
+                      {isEn() ? "Rejection reason *" : "Justification du rejet *"}
                     </label>
                     <textarea
                       id="edit-rejection-reason"
                       rows={2}
                       value={rejectionReason()}
                       onInput={(e) => setRejectionReason(e.currentTarget.value)}
-                      placeholder="Motif stratégique, valorisation, risque opérationnel..."
+                      placeholder={
+                        isEn()
+                          ? "Strategic fit, valuation, operational risk..."
+                          : "Motif stratégique, valorisation, risque opérationnel..."
+                      }
                       class="w-full rounded-sm border border-danger/40 bg-surface px-3 py-2 text-sm text-text focus:border-danger focus:outline-none"
                     />
                   </div>
@@ -200,14 +213,20 @@ export function DealDetailModal(props: DealDetailModalProps) {
                     disabled={deleteMutation.isPending}
                   >
                     <Trash2 size={14} />
-                    Retirer du pipeline
+                    {isEn() ? "Remove from pipeline" : "Retirer du pipeline"}
                   </Button>
                   <div class="flex gap-2">
                     <Button variant="secondary" onClick={() => props.onClose()}>
-                      Annuler
+                      {isEn() ? "Cancel" : "Annuler"}
                     </Button>
                     <Button type="submit" disabled={updateMutation.isPending}>
-                      {updateMutation.isPending ? "Enregistrement..." : "Enregistrer"}
+                      {updateMutation.isPending
+                        ? isEn()
+                          ? "Saving..."
+                          : "Enregistrement..."
+                        : isEn()
+                          ? "Save"
+                          : "Enregistrer"}
                     </Button>
                   </div>
                 </div>
@@ -215,7 +234,7 @@ export function DealDetailModal(props: DealDetailModalProps) {
 
               <div class="border-t border-border pt-4">
                 <p class="mb-2 text-xs font-semibold tracking-wider text-text-muted uppercase">
-                  Historique des changements
+                  {isEn() ? "Activity history" : "Historique des changements"}
                 </p>
                 <ul class="space-y-2">
                   <For each={deal().events}>
