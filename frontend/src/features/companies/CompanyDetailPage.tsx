@@ -13,6 +13,7 @@ import {
   type ValidationStatus,
 } from "../../services/companies";
 import { SECTOR_LABELS, formatCountry, formatMoney, formatPercent } from "../../services/format";
+import { listCompanyScreenings } from "../../services/screenings";
 
 type CompanyTab = "overview" | "financials" | "documents" | "ai_analysis" | "screening_history";
 
@@ -63,6 +64,12 @@ export function CompanyDetailPage() {
   const companyQuery = useQuery(() => ({
     queryKey: ["company", params.id],
     queryFn: () => getCompany(params.id),
+  }));
+
+  const screeningHistoryQuery = useQuery(() => ({
+    queryKey: ["company-screenings", params.id],
+    queryFn: () => listCompanyScreenings(params.id),
+    enabled: activeTab() === "screening_history",
   }));
 
   const finMutation = useMutation(() => ({
@@ -437,10 +444,74 @@ export function CompanyDetailPage() {
                 <Card
                   title="Historique des screenings"
                   subtitle="Scores historiques et positionnement selon chaque thèse évaluée"
+                  padded={false}
                 >
-                  <p class="text-sm text-text-muted">
-                    Cette entreprise n'a pas encore été incluse dans un screening.
-                  </p>
+                  <Show when={screeningHistoryQuery.isPending}>
+                    <div class="p-6 text-sm text-text-muted">Chargement de l'historique...</div>
+                  </Show>
+                  <Show when={screeningHistoryQuery.isError}>
+                    <div class="p-6 text-sm text-danger">
+                      Impossible de charger l'historique : {screeningHistoryQuery.error?.message}
+                    </div>
+                  </Show>
+                  <Show when={screeningHistoryQuery.isSuccess && screeningHistoryQuery.data}>
+                    {(history) => (
+                      <Show
+                        when={history().length > 0}
+                        fallback={
+                          <div class="p-6 text-sm text-text-muted">
+                            Cette entreprise n'a pas encore été incluse dans un screening.
+                          </div>
+                        }
+                      >
+                        <div class="overflow-x-auto">
+                          <table class="w-full border-collapse text-left text-sm">
+                            <thead>
+                              <tr class="border-b border-border bg-bg/60 text-xs font-semibold tracking-wider text-text-muted uppercase">
+                                <th class="px-4 py-3">Screening</th>
+                                <th class="px-4 py-3">Thèse</th>
+                                <th class="px-4 py-3 text-right">Rang</th>
+                                <th class="px-4 py-3 text-right">Score / 100</th>
+                                <th class="px-4 py-3 text-right">Complétude</th>
+                                <th class="px-4 py-3 text-right">Détail</th>
+                              </tr>
+                            </thead>
+                            <tbody class="divide-y divide-border">
+                              <For each={history()}>
+                                {(item) => (
+                                  <tr class="hover:bg-surface-subtle/50">
+                                    <td class="px-4 py-3 font-medium text-text">
+                                      {item.screening_name}
+                                    </td>
+                                    <td class="px-4 py-3 text-text-muted">{item.thesis_name}</td>
+                                    <td class="px-4 py-3 text-right tabular-nums">
+                                      #{item.rank} / {item.companies_evaluated}
+                                    </td>
+                                    <td class="px-4 py-3 text-right tabular-nums">
+                                      <Badge variant="accent">
+                                        {Number(item.overall_score).toFixed(1)}
+                                      </Badge>
+                                    </td>
+                                    <td class="px-4 py-3 text-right text-xs text-text-muted tabular-nums">
+                                      {Number(item.data_completeness).toFixed(0)}%
+                                    </td>
+                                    <td class="px-4 py-3 text-right">
+                                      <A
+                                        href={`/screening/${item.screening_run_id}`}
+                                        class="text-xs font-medium text-accent hover:underline"
+                                      >
+                                        Consulter →
+                                      </A>
+                                    </td>
+                                  </tr>
+                                )}
+                              </For>
+                            </tbody>
+                          </table>
+                        </div>
+                      </Show>
+                    )}
+                  </Show>
                 </Card>
               </Match>
             </Switch>
