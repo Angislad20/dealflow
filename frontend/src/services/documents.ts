@@ -1,6 +1,7 @@
 import { apiFetch } from "./api";
 
 export type DocumentType = "annual_report" | "financial_statement" | "memo" | "other";
+export type ExtractionMethod = "native_text" | "vision_ocr" | "ocr_required";
 
 export interface CompanyDocument {
   id: string;
@@ -12,6 +13,8 @@ export interface CompanyDocument {
   document_type: DocumentType;
   fiscal_year: number | null;
   text_preview: string;
+  is_scanned: boolean;
+  extraction_method: ExtractionMethod;
   created_at: string;
 }
 
@@ -29,6 +32,8 @@ export interface ExtractedFinancialsProposal {
   page_references: string[];
   notes: string;
   provider_name: string;
+  is_scanned: boolean;
+  ocr_used: boolean;
 }
 
 export function listCompanyDocuments(companyId: string): Promise<CompanyDocument[]> {

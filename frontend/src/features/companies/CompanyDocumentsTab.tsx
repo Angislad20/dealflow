@@ -244,6 +244,14 @@ export function CompanyDocumentsTab(props: CompanyDocumentsTabProps) {
             subtitle={prop().notes}
             actions={
               <div class="flex flex-wrap gap-1">
+                <Show when={prop().ocr_used}>
+                  <Badge variant="success">OCR Vision</Badge>
+                </Show>
+                <Show when={prop().is_scanned && !prop().ocr_used}>
+                  <Badge variant="warning">
+                    {isEn() ? "Scanned PDF (OCR required)" : "PDF scanné (OCR requis)"}
+                  </Badge>
+                </Show>
                 <For each={prop().page_references}>
                   {(ref) => <Badge variant="accent">{ref}</Badge>}
                 </For>
@@ -362,6 +370,14 @@ export function CompanyDocumentsTab(props: CompanyDocumentsTabProps) {
                               {doc.page_count} {isEn() ? "page(s)" : "page(s)"}
                             </span>
                             <span>{formatFileSize(doc.file_size)}</span>
+                            <Show when={doc.extraction_method === "vision_ocr"}>
+                              <Badge variant="accent">OCR Vision</Badge>
+                            </Show>
+                            <Show when={doc.extraction_method === "ocr_required"}>
+                              <Badge variant="warning">
+                                {isEn() ? "Scanned PDF (OCR required)" : "PDF scanné (OCR requis)"}
+                              </Badge>
+                            </Show>
                           </div>
                         </div>
                       </div>

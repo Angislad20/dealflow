@@ -6,6 +6,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 DocumentType = Literal["annual_report", "financial_statement", "memo", "other"]
+ExtractionMethod = Literal["native_text", "vision_ocr", "ocr_required"]
 
 
 class CompanyDocumentRead(BaseModel):
@@ -20,6 +21,8 @@ class CompanyDocumentRead(BaseModel):
     document_type: str
     fiscal_year: int | None
     text_preview: str = ""
+    is_scanned: bool = False
+    extraction_method: ExtractionMethod = "native_text"
     created_at: datetime
 
 
@@ -37,3 +40,5 @@ class ExtractedFinancialsProposal(BaseModel):
     page_references: list[str] = Field(default_factory=list)
     notes: str = ""
     provider_name: str = "regex-extractor"
+    is_scanned: bool = False
+    ocr_used: bool = False
