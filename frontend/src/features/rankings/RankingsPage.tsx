@@ -1,11 +1,12 @@
 import { A, useNavigate } from "@solidjs/router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/solid-query";
-import { Check, Columns2, Kanban, Play } from "lucide-solid";
+import { Check, Columns2, Download, Kanban, Play } from "lucide-solid";
 import { For, Show, createSignal } from "solid-js";
 
 import { PageShell } from "../../components/navigation/PageShell";
 import { Badge, Button, Card, type BadgeVariant } from "../../components/ui";
 import { t } from "../../i18n/translations";
+import { API_BASE_URL } from "../../services/api";
 import type { Sector } from "../../services/companies";
 import {
   COUNTRY_OPTIONS,
@@ -92,15 +93,36 @@ export function RankingsPage() {
     navigate(`/rankings/compare?${query.toString()}`);
   }
 
+  function exportHref(): string {
+    const params = new URLSearchParams({ format: "xlsx" });
+    if (screeningId()) params.set("screening_id", screeningId());
+    if (country()) params.set("country", country());
+    if (sector()) params.set("sector", sector());
+    if (minScore()) params.set("min_score", minScore());
+    return `${API_BASE_URL}/rankings/export?${params.toString()}`;
+  }
+
   return (
     <PageShell
       title={t("rank.title")}
       description={t("rank.subtitle")}
       actions={
-        <Button size="sm" disabled={selectedIds().length < 2} onClick={handleCompare}>
-          <Columns2 size={14} />
-          {t("rank.compare")} ({selectedIds().length}/3)
-        </Button>
+        <>
+          <Show when={rankingsQuery.data?.screening_run}>
+            <a
+              href={exportHref()}
+              download="dealflow_classement.xlsx"
+              class="inline-flex h-8 items-center gap-1.5 rounded-sm border border-border-strong bg-surface px-3 text-xs font-medium text-text hover:bg-surface-subtle"
+            >
+              <Download size={13} />
+              Excel
+            </a>
+          </Show>
+          <Button size="sm" disabled={selectedIds().length < 2} onClick={handleCompare}>
+            <Columns2 size={14} />
+            {t("rank.compare")} ({selectedIds().length}/3)
+          </Button>
+        </>
       }
     >
       <Card padded={false}>
