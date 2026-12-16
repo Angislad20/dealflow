@@ -20,6 +20,7 @@ const MOCK_ANALYSIS: AIAnalysis = {
   strategic_signals: ["3 exercices historisés"],
   sources: [
     {
+      id: "S1",
       label: "Fiche entreprise — Lagune PayTech CI",
       source_type: "synthetic",
       reference: "Dataset v1",
@@ -96,6 +97,7 @@ describe("AI Intelligence UI", () => {
     expect(
       await screen.findByText("Lagune PayTech CI affiche une croissance solide en Côte d'Ivoire."),
     ).toBeInTheDocument();
+    expect(screen.getByText("[S1]")).toBeInTheDocument();
     expect(screen.getByText("Fiche entreprise — Lagune PayTech CI")).toBeInTheDocument();
 
     const chatInput = screen.getByLabelText("Question pour l'assistant d'investissement");
