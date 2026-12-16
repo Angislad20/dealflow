@@ -6,8 +6,16 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import AsyncSessionLocal
-from app.models import Company, DataSourceType, FinancialRecord, Sector, ValidationStatus
+from app.models import (
+    Company,
+    DataSourceType,
+    FinancialRecord,
+    InvestmentThesis,
+    Sector,
+    ValidationStatus,
+)
 from app.schemas.company import CompanyCreate, FinancialRecordCreate
+from app.schemas.screening import ThesisCreate
 
 SEED_SOURCE = "DEALFLOW Synthetic Demo Dataset v1"
 SEED_DATE = date(2026, 1, 15)
@@ -634,10 +642,81 @@ async def seed_demo_companies(session: AsyncSession) -> int:
     return inserted
 
 
+DEMO_THESES: list[ThesisCreate] = [
+    ThesisCreate(
+        name="Croissance Mid-Market Afrique de l'Ouest",
+        description=(
+            "Participation majoritaire ou minoritaire structurante dans des PME/ETI "
+            "rentables à forte croissance en Côte d'Ivoire, au Sénégal et au Ghana."
+        ),
+        target_countries=["CI", "SN", "GH"],
+        target_sectors=[
+            Sector.AGRO_INDUSTRY,
+            Sector.TECH_TELECOM,
+            Sector.HEALTHCARE,
+            Sector.FINANCIAL_SERVICES,
+        ],
+        min_revenue=Decimal("15000000"),
+        min_ebitda_margin=Decimal("18.00"),
+        min_revenue_growth=Decimal("12.00"),
+        max_debt_to_ebitda=Decimal("3.00"),
+        min_employees=80,
+        min_years_operating=5,
+        weight_financial=35,
+        weight_operational=20,
+        weight_strategic=30,
+        weight_risk=15,
+    ),
+    ThesisCreate(
+        name="Infrastructure, Énergie & Logistique",
+        description=(
+            "Actifs réels et opérateurs d'infrastructures critiques générant des flux "
+            "contractuels prévisibles dans les corridors ouest-africains."
+        ),
+        target_countries=["CI", "SN", "GH"],
+        target_sectors=[
+            Sector.ENERGY,
+            Sector.LOGISTICS_TRANSPORT,
+            Sector.MANUFACTURING,
+        ],
+        min_revenue=Decimal("20000000"),
+        min_ebitda_margin=Decimal("20.00"),
+        min_revenue_growth=Decimal("10.00"),
+        max_debt_to_ebitda=Decimal("3.50"),
+        min_employees=100,
+        min_years_operating=6,
+        weight_financial=40,
+        weight_operational=20,
+        weight_strategic=25,
+        weight_risk=15,
+    ),
+]
+
+
+async def seed_demo_theses(session: AsyncSession) -> int:
+    inserted = 0
+    for payload in DEMO_THESES:
+        existing_stmt = select(InvestmentThesis.id).where(InvestmentThesis.name == payload.name)
+        if (await session.execute(existing_stmt)).scalar_one_or_none() is not None:
+            continue
+
+        data = payload.model_dump()
+        data["target_sectors"] = [sector.value for sector in payload.target_sectors]
+        session.add(InvestmentThesis(**data))
+        inserted += 1
+
+    await session.commit()
+    return inserted
+
+
 async def main() -> None:
     async with AsyncSessionLocal() as session:
-        inserted = await seed_demo_companies(session)
-    print(f"Seeded {inserted} synthetic demo companies (total defined: {len(DEMO_COMPANIES)}).")
+        inserted_companies = await seed_demo_companies(session)
+        inserted_theses = await seed_demo_theses(session)
+    print(
+        f"Seeded {inserted_companies} companies ({len(DEMO_COMPANIES)} defined) "
+        f"and {inserted_theses} theses ({len(DEMO_THESES)} defined)."
+    )
 
 
 if __name__ == "__main__":
