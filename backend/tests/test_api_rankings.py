@@ -97,3 +97,16 @@ async def test_rankings_filters_and_company_comparison(async_client: AsyncClient
         )
     ).json()
     assert compare["total"] == 2
+
+    # Export CSV and Excel
+    csv_export = await async_client.get(
+        "/api/v1/rankings/export", params={"format": "csv", "screening_id": run["id"]}
+    )
+    assert csv_export.status_code == 200
+    assert "Ivoire Cacao SA" in csv_export.text
+
+    xlsx_export = await async_client.get(
+        "/api/v1/rankings/export", params={"format": "xlsx", "screening_id": run["id"]}
+    )
+    assert xlsx_export.status_code == 200
+    assert xlsx_export.content[:2] == b"PK"

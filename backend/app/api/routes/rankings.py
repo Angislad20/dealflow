@@ -1,8 +1,13 @@
+import csv
+import io
 import uuid
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import Response
+from openpyxl import Workbook
+from openpyxl.styles import Font, PatternFill
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -61,4 +66,105 @@ async def get_rankings(
         screening_run=ScreeningRunSummary.model_validate(run),
         items=[ScreeningResultRead.model_validate(r) for r in filtered],
         total=len(filtered),
+    )
+
+
+EXPORT_HEADERS = [
+    "Rang",
+    "Entreprise",
+    "Pays",
+    "Secteur",
+    "Devise",
+    "Chiffre d'affaires",
+    "EBITDA",
+    "Marge EBITDA (%)",
+    "Croissance CA (%)",
+    "Dette / EBITDA",
+    "Score global (/100)",
+    "Financier",
+    "Opérationnel",
+    "Stratégique",
+    "Risque",
+    "Complétude (%)",
+    "Points forts",
+    "Points d'attention",
+    "Données manquantes",
+]
+
+
+def _result_to_row(item: ScreeningResultRead) -> list[str]:
+    snap = item.financial_snapshot
+    return [
+        str(item.rank),
+        item.company_name_snapshot,
+        item.country_snapshot,
+        item.sector_snapshot,
+        item.currency_snapshot,
+        str(snap.get("revenue") or ""),
+        str(snap.get("ebitda") or ""),
+        str(snap.get("ebitda_margin") or ""),
+        str(snap.get("revenue_growth") or ""),
+        str(snap.get("debt_to_ebitda") or ""),
+        str(item.overall_score),
+        str(item.financial_score) if item.financial_score is not None else "",
+        str(item.operational_score) if item.operational_score is not None else "",
+        str(item.strategic_score) if item.strategic_score is not None else "",
+        str(item.risk_score) if item.risk_score is not None else "",
+        str(item.data_completeness),
+        " | ".join(item.strengths),
+        " | ".join(item.weaknesses),
+        " | ".join(item.missing_data),
+    ]
+
+
+@router.get("/export")
+async def export_rankings(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    format: Annotated[Literal["csv", "xlsx"], Query()] = "xlsx",
+    screening_id: uuid.UUID | None = None,
+    country: Annotated[str | None, Query(min_length=2, max_length=2)] = None,
+    sector: Sector | None = None,
+    min_score: Annotated[Decimal | None, Query(ge=0, le=100)] = None,
+) -> Response:
+    rankings = await get_rankings(
+        db=db,
+        screening_id=screening_id,
+        country=country,
+        sector=sector,
+        min_score=min_score,
+    )
+    rows = [_result_to_row(item) for item in rankings.items]
+
+    if format == "csv":
+        buf = io.StringIO()
+        writer = csv.writer(buf)
+        writer.writerow(EXPORT_HEADERS)
+        writer.writerows(rows)
+        return Response(
+            content=buf.getvalue().encode("utf-8-sig"),
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": 'attachment; filename="dealflow_classement.csv"'},
+        )
+
+    wb = Workbook()
+    ws = wb.active
+    assert ws is not None
+    ws.title = "Classement DEALFLOW"
+    ws.append(EXPORT_HEADERS)
+
+    header_fill = PatternFill(start_color="242424", end_color="242424", fill_type="solid")
+    header_font = Font(color="F4F1EB", bold=True)
+    for cell in ws[1]:
+        cell.fill = header_fill
+        cell.font = header_font
+
+    for row in rows:
+        ws.append(row)
+
+    out = io.BytesIO()
+    wb.save(out)
+    return Response(
+        content=out.getvalue(),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="dealflow_classement.xlsx"'},
     )
