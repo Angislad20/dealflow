@@ -100,7 +100,7 @@ describe("AI Intelligence UI", () => {
 
     const chatInput = screen.getByLabelText("Question pour l'assistant d'investissement");
     fireEvent.input(chatInput, { target: { value: "Quel est le CA 2025 ?" } });
-    fireEvent.submit(chatInput.closest("form")!);
+    fireEvent.click(screen.getByRole("button", { name: "Envoyer" }));
 
     expect(
       await screen.findByText("Le chiffre d'affaires 2025 s'élève à 18.4M USD."),
