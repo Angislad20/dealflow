@@ -2,6 +2,7 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi.responses import Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -15,7 +16,7 @@ from app.schemas.company import (
     FinancialRecordCreate,
     FinancialRecordRead,
 )
-from app.services.companies.service import CompanyService
+from app.services.companies.service import IMPORT_TEMPLATE_CSV, CompanyService
 
 router = APIRouter(prefix="/companies", tags=["companies"])
 service = CompanyService()
@@ -48,25 +49,35 @@ async def create_company(
     return await service.create_company(db, payload)
 
 
+@router.get("/import/template")
+async def download_import_template() -> Response:
+    return Response(
+        content=IMPORT_TEMPLATE_CSV.encode("utf-8-sig"),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="modele_entreprises_dealflow.csv"'},
+    )
+
+
 @router.post("/import", response_model=CSVImportResponse)
-async def import_companies_csv(
+async def import_companies_file(
     db: Annotated[AsyncSession, Depends(get_db)],
     file: Annotated[UploadFile, File(...)],
 ) -> CSVImportResponse:
     filename = file.filename or "upload.csv"
-    if not filename.lower().endswith(".csv"):
+    lower = filename.lower()
+    if not (lower.endswith(".csv") or lower.endswith(".xlsx")):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Only CSV files are supported on this endpoint.",
+            detail="Formats acceptés : Excel (.xlsx) ou CSV (.csv).",
         )
 
     content = await file.read()
     try:
-        return await service.import_csv(db, content, source_name=filename)
-    except UnicodeDecodeError as exc:
+        return await service.import_tabular_file(db, content, filename=filename)
+    except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="CSV file must be UTF-8 encoded.",
+            detail=f"Impossible de lire le fichier importé : {exc}",
         ) from exc
 
 

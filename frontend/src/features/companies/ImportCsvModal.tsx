@@ -1,8 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/solid-query";
-import { Upload, X } from "lucide-solid";
+import { Download, FileSpreadsheet, Upload, X } from "lucide-solid";
 import { For, Show, createSignal } from "solid-js";
 
 import { Badge, Button } from "../../components/ui";
+import { API_BASE_URL } from "../../services/api";
 import { importCompaniesCsv, type CSVImportResponse } from "../../services/companies";
 
 export interface ImportCsvModalProps {
@@ -40,7 +41,7 @@ export function ImportCsvModal(props: ImportCsvModalProps) {
     event.preventDefault();
     const file = selectedFile();
     if (!file) {
-      setError("Veuillez sélectionner un fichier .csv.");
+      setError("Veuillez sélectionner un fichier Excel (.xlsx) ou CSV.");
       return;
     }
     setError(null);
@@ -58,7 +59,7 @@ export function ImportCsvModal(props: ImportCsvModalProps) {
         >
           <div class="flex items-center justify-between border-b border-border px-5 py-3.5">
             <h3 id="import-csv-title" class="text-sm font-semibold text-text">
-              Importer des entreprises (CSV)
+              Importer des entreprises
             </h3>
             <button
               type="button"
@@ -71,15 +72,22 @@ export function ImportCsvModal(props: ImportCsvModalProps) {
           </div>
 
           <form onSubmit={handleSubmit} class="space-y-4 p-5">
-            <p class="text-xs leading-relaxed text-text-muted">
-              Colonnes requises : <code class="text-text">name</code>,{" "}
-              <code class="text-text">country</code> (CI/SN/GH),{" "}
-              <code class="text-text">sector</code>. Optionnelles :{" "}
-              <code class="text-text">
-                city, currency, fiscal_year, revenue, ebitda, net_income, is_synthetic
-              </code>
-              .
-            </p>
+            <div class="flex flex-col justify-between gap-3 rounded-sm border border-border bg-bg/50 p-3.5 sm:flex-row sm:items-center">
+              <div class="space-y-0.5">
+                <p class="text-xs font-medium text-text">Modèle prêt à l'emploi</p>
+                <p class="text-xs text-text-muted">
+                  Nom, pays, secteur et données financières (Excel ou CSV).
+                </p>
+              </div>
+              <a
+                href={`${API_BASE_URL}/companies/import/template`}
+                download="modele_entreprises_dealflow.csv"
+                class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-sm border border-border-strong bg-surface px-3 text-xs font-medium text-text hover:bg-surface-subtle"
+              >
+                <Download size={13} />
+                Télécharger le modèle
+              </a>
+            </div>
 
             <Show when={error()}>
               <div class="rounded-sm border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger">
@@ -87,17 +95,19 @@ export function ImportCsvModal(props: ImportCsvModalProps) {
               </div>
             </Show>
 
-            <label class="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-sm border border-dashed border-border-strong bg-bg/50 px-4 py-6 text-center hover:border-accent">
-              <Upload size={20} class="text-text-muted" />
+            <label class="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-sm border border-dashed border-border-strong bg-bg/50 px-4 py-6 text-center transition-colors hover:border-accent">
+              <Show when={selectedFile()} fallback={<Upload size={20} class="text-text-muted" />}>
+                <FileSpreadsheet size={20} class="text-accent" />
+              </Show>
               <span class="text-sm font-medium text-text">
-                {selectedFile() ? selectedFile()!.name : "Sélectionner un fichier CSV (UTF-8)"}
+                {selectedFile() ? selectedFile()!.name : "Choisir un fichier Excel (.xlsx) ou CSV"}
               </span>
               <span class="text-xs text-text-muted">
-                Validation ligne par ligne avec traçabilité de provenance
+                Vérification automatique des données et suivi de la source
               </span>
               <input
                 type="file"
-                accept=".csv,text/csv"
+                accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 class="hidden"
                 onChange={(e) => {
                   const file = e.currentTarget.files?.[0] ?? null;
@@ -112,9 +122,9 @@ export function ImportCsvModal(props: ImportCsvModalProps) {
               {(res) => (
                 <div class="space-y-2 rounded-sm border border-border bg-bg/60 p-3 text-xs">
                   <div class="flex items-center gap-2">
-                    <Badge variant="success">{res().imported} importée(s)</Badge>
+                    <Badge variant="success">{res().imported} entreprise(s) ajoutée(s)</Badge>
                     <Show when={res().skipped > 0}>
-                      <Badge variant="warning">{res().skipped} ignorée(s)</Badge>
+                      <Badge variant="warning">{res().skipped} ligne(s) ignorée(s)</Badge>
                     </Show>
                   </div>
                   <Show when={res().errors.length > 0}>
@@ -137,7 +147,7 @@ export function ImportCsvModal(props: ImportCsvModalProps) {
                 Fermer
               </Button>
               <Button type="submit" disabled={mutation.isPending || !selectedFile()}>
-                {mutation.isPending ? "Import en cours..." : "Lancer l'import"}
+                {mutation.isPending ? "Import en cours..." : "Importer le fichier"}
               </Button>
             </div>
           </form>

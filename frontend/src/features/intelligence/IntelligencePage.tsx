@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/solid-query";
-import { FileText, Send, Sparkles } from "lucide-solid";
+import { FileText, RotateCcw, Send, Sparkles } from "lucide-solid";
 import { For, Show, createEffect, createSignal } from "solid-js";
 
 import { PageShell } from "../../components/navigation/PageShell";
@@ -17,6 +17,21 @@ interface ChatMessage {
   role: "user" | "assistant";
   content: string;
   citations?: SourceCitation[];
+}
+
+function getSuggestedQuestions(scope: "company" | "universe", companyName?: string): string[] {
+  if (scope === "company" && companyName) {
+    return [
+      `Quels sont les points forts et risques clés de ${companyName} ?`,
+      `Quelle est la santé financière (marge EBITDA et dette) de ${companyName} ?`,
+      `${companyName} présente-t-elle des signaux d'investissement intéressants ?`,
+    ];
+  }
+  return [
+    "Quelles sont les entreprises les plus rentables au Sénégal ?",
+    "Compare les meilleures opportunités en Côte d'Ivoire et au Ghana.",
+    "Quelles entreprises présentent un levier d'endettement élevé ?",
+  ];
 }
 
 export function IntelligencePage() {
@@ -44,6 +59,9 @@ export function IntelligencePage() {
       setSelectedCompanyId(items[0].id);
     }
   });
+
+  const selectedCompany = () =>
+    companiesQuery.data?.items.find((item) => item.id === selectedCompanyId()) ?? null;
 
   const companyAnalysesQuery = useQuery(() => ({
     queryKey: ["company-analyses", selectedCompanyId()],
@@ -110,15 +128,28 @@ export function IntelligencePage() {
     analyzeMutation.mutate();
   }
 
-  function handleAsk(event: SubmitEvent) {
-    event.preventDefault();
-    const prompt = question().trim();
-    if (!prompt) return;
+  function sendPrompt(rawPrompt: string) {
+    const prompt = rawPrompt.trim();
+    if (!prompt || chatMutation.isPending) return;
     setMessages((prev) => [...prev, { role: "user", content: prompt }]);
     setQuestion("");
     setChatError(null);
     chatMutation.mutate(prompt);
   }
+
+  function handleAsk(event: SubmitEvent) {
+    event.preventDefault();
+    sendPrompt(question());
+  }
+
+  function handleTextareaKeyDown(event: KeyboardEvent) {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      sendPrompt(question());
+    }
+  }
+
+  const suggestions = () => getSuggestedQuestions(chatScope(), selectedCompany()?.name);
 
   return (
     <PageShell
@@ -274,52 +305,89 @@ export function IntelligencePage() {
 
         <Card
           title="Assistant d'investissement"
-          subtitle="Interrogez les données financières et analyses sans extrapolation"
+          subtitle="Interrogez un dossier précis ou l'ensemble de votre base d'entreprises"
+          actions={
+            <Show when={messages().length > 0}>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setMessages([]);
+                  setChatError(null);
+                }}
+                aria-label="Réinitialiser la conversation"
+              >
+                <RotateCcw size={13} />
+                Effacer
+              </Button>
+            </Show>
+          }
           class="flex flex-col xl:col-span-2"
         >
-          <div class="flex h-full flex-col gap-4">
-            <div class="flex gap-2">
-              <button
-                type="button"
-                onClick={() => setChatScope("company")}
-                class={`cursor-pointer rounded-sm border px-2.5 py-1 text-xs font-medium ${
-                  chatScope() === "company"
-                    ? "border-accent bg-accent/15 text-text"
-                    : "border-border-strong bg-surface text-text-muted"
-                }`}
-              >
-                Entreprise sélectionnée
-              </button>
-              <button
-                type="button"
-                onClick={() => setChatScope("universe")}
-                class={`cursor-pointer rounded-sm border px-2.5 py-1 text-xs font-medium ${
-                  chatScope() === "universe"
-                    ? "border-accent bg-accent/15 text-text"
-                    : "border-border-strong bg-surface text-text-muted"
-                }`}
-              >
-                Tout l'univers
-              </button>
+          <div class="flex flex-col gap-3.5">
+            <div class="space-y-1.5">
+              <p class="text-[11px] font-medium text-text-muted">Périmètre interrogé</p>
+              <div class="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setChatScope("company")}
+                  class={`cursor-pointer truncate rounded-sm border px-2.5 py-1.5 text-left text-xs font-medium transition-colors ${
+                    chatScope() === "company"
+                      ? "border-accent bg-accent/15 text-text"
+                      : "border-border-strong bg-surface text-text-muted hover:text-text"
+                  }`}
+                  title={
+                    selectedCompany()
+                      ? `Dossier : ${selectedCompany()!.name}`
+                      : "Dossier sélectionné"
+                  }
+                >
+                  {selectedCompany() ? `Dossier : ${selectedCompany()!.name}` : "Dossier cible"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setChatScope("universe")}
+                  class={`cursor-pointer truncate rounded-sm border px-2.5 py-1.5 text-left text-xs font-medium transition-colors ${
+                    chatScope() === "universe"
+                      ? "border-accent bg-accent/15 text-text"
+                      : "border-border-strong bg-surface text-text-muted hover:text-text"
+                  }`}
+                >
+                  Toute la base ({companiesQuery.data?.total ?? 0})
+                </button>
+              </div>
             </div>
 
-            <div class="min-h-72 flex-1 space-y-3 overflow-y-auto rounded-sm border border-border bg-bg/50 p-3">
-              <Show
-                when={messages().length > 0}
-                fallback={
-                  <p class="text-xs text-text-muted">
-                    Posez une question sur les performances financières, la dette, la croissance ou
-                    le positionnement d'une entreprise.
-                  </p>
-                }
-              >
+            <Show
+              when={messages().length > 0}
+              fallback={
+                <div class="space-y-2 rounded-sm border border-border bg-bg/50 p-3.5">
+                  <p class="text-xs font-medium text-text">Questions rapides</p>
+                  <div class="flex flex-col gap-1.5">
+                    <For each={suggestions()}>
+                      {(suggestion) => (
+                        <button
+                          type="button"
+                          onClick={() => sendPrompt(suggestion)}
+                          disabled={chatMutation.isPending}
+                          class="cursor-pointer rounded-sm border border-border bg-surface px-3 py-2 text-left text-xs text-text-muted transition-colors hover:border-accent hover:text-text disabled:opacity-50"
+                        >
+                          {suggestion}
+                        </button>
+                      )}
+                    </For>
+                  </div>
+                </div>
+              }
+            >
+              <div class="max-h-96 space-y-3 overflow-y-auto rounded-sm border border-border bg-bg/50 p-3">
                 <For each={messages()}>
                   {(msg) => (
                     <div
                       class={`rounded-sm p-3 text-xs ${
                         msg.role === "user"
                           ? "ml-6 bg-[#242424] text-[#F4F1EB] dark:bg-accent dark:text-[#242424]"
-                          : "mr-4 border border-border bg-surface text-text"
+                          : "mr-2 border border-border bg-surface text-text"
                       }`}
                     >
                       <p class="whitespace-pre-wrap leading-relaxed">{msg.content}</p>
@@ -333,8 +401,11 @@ export function IntelligencePage() {
                     </div>
                   )}
                 </For>
-              </Show>
-            </div>
+                <Show when={chatMutation.isPending}>
+                  <p class="px-1 text-xs text-text-muted">Analyse en cours...</p>
+                </Show>
+              </div>
+            </Show>
 
             <Show when={chatError()}>
               <div class="rounded-sm border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger">
@@ -342,22 +413,33 @@ export function IntelligencePage() {
               </div>
             </Show>
 
-            <form onSubmit={handleAsk} class="flex gap-2">
-              <input
-                type="text"
+            <form onSubmit={handleAsk} class="space-y-2">
+              <textarea
+                rows={3}
                 value={question()}
                 onInput={(e) => setQuestion(e.currentTarget.value)}
-                placeholder="Poser une question à l'assistant..."
+                onKeyDown={handleTextareaKeyDown}
+                placeholder={
+                  chatScope() === "company" && selectedCompany()
+                    ? `Posez votre question sur ${selectedCompany()!.name} (Entrée pour envoyer, Maj+Entrée pour nouvelle ligne)...`
+                    : "Posez votre question sur l'ensemble des entreprises (Entrée pour envoyer)..."
+                }
                 aria-label="Question pour l'assistant d'investissement"
-                class="h-9 flex-1 rounded-sm border border-border-strong bg-surface px-3 text-sm text-text placeholder:text-text-muted/70 focus:border-accent focus:outline-none"
+                class="w-full resize-y rounded-sm border border-border-strong bg-surface px-3 py-2 text-sm text-text placeholder:text-text-muted/70 focus:border-accent focus:outline-none"
               />
-              <Button
-                type="submit"
-                size="md"
-                disabled={chatMutation.isPending || !question().trim()}
-              >
-                <Send size={14} />
-              </Button>
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] text-text-muted">
+                  Réponses adossées aux sources disponibles
+                </span>
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={chatMutation.isPending || !question().trim()}
+                >
+                  <Send size={13} />
+                  Envoyer
+                </Button>
+              </div>
             </form>
           </div>
         </Card>

@@ -55,7 +55,7 @@ export function CompaniesPage() {
         <>
           <Button variant="secondary" size="sm" onClick={() => setImportOpen(true)}>
             <Upload size={14} />
-            Importer CSV
+            Importer
           </Button>
           <Button variant="primary" size="sm" onClick={() => setCreateOpen(true)}>
             <Plus size={14} />

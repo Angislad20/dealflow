@@ -135,3 +135,47 @@ async def test_import_companies_csv(async_client: AsyncClient) -> None:
 async def test_get_missing_company_returns_404(async_client: AsyncClient) -> None:
     response = await async_client.get(f"/api/v1/companies/{uuid.uuid4()}")
     assert response.status_code == 404
+
+
+async def test_import_french_semicolon_csv_and_excel_and_template(
+    async_client: AsyncClient,
+) -> None:
+    import io
+
+    from openpyxl import Workbook
+
+    tpl = await async_client.get("/api/v1/companies/import/template")
+    assert tpl.status_code == 200
+    assert "chiffre_affaires" in tpl.text
+
+    fr_csv = (
+        "nom;pays;secteur;ville;devise;exercice;chiffre_affaires;ebitda\n"
+        "Dakar Énergie SA;SN;Énergie;Dakar;USD;2025;22000000;6600000\n"
+    ).encode()
+    csv_resp = await async_client.post(
+        "/api/v1/companies/import",
+        files={"file": ("senegal.csv", fr_csv, "text/csv")},
+    )
+    assert csv_resp.status_code == 200
+    assert csv_resp.json()["imported"] == 1
+
+    wb = Workbook()
+    ws = wb.active
+    assert ws is not None
+    ws.append(["Nom", "Pays", "Secteur", "Ville", "Devise", "Exercice", "Chiffre affaires"])
+    ws.append(["Accra Tech Hub", "GH", "Tech & Télécoms", "Accra", "USD", 2025, 14000000])
+    buf = io.BytesIO()
+    wb.save(buf)
+
+    xlsx_resp = await async_client.post(
+        "/api/v1/companies/import",
+        files={
+            "file": (
+                "ghana.xlsx",
+                buf.getvalue(),
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            )
+        },
+    )
+    assert xlsx_resp.status_code == 200
+    assert xlsx_resp.json()["imported"] == 1

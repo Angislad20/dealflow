@@ -1,6 +1,6 @@
 import { A, useNavigate } from "@solidjs/router";
-import { useQuery } from "@tanstack/solid-query";
-import { Columns2, Play } from "lucide-solid";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/solid-query";
+import { Check, Columns2, Kanban, Play } from "lucide-solid";
 import { For, Show, createSignal } from "solid-js";
 
 import { PageShell } from "../../components/navigation/PageShell";
@@ -13,6 +13,7 @@ import {
   formatCountry,
   formatMoney,
 } from "../../services/format";
+import { createDeal } from "../../services/pipeline";
 import { getRankings, listScreenings } from "../../services/screenings";
 
 function scoreBadgeVariant(score: number): BadgeVariant {
@@ -27,12 +28,30 @@ function formatScore(value: string | null): string {
 
 export function RankingsPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const [screeningId, setScreeningId] = createSignal("");
   const [country, setCountry] = createSignal("");
   const [sector, setSector] = createSignal<Sector | "">("");
   const [minScore, setMinScore] = createSignal("");
   const [selectedIds, setSelectedIds] = createSignal<string[]>([]);
+  const [pipelinedIds, setPipelinedIds] = createSignal<string[]>([]);
+
+  const addDealMutation = useMutation(() => ({
+    mutationFn: (args: { companyId: string; runId: string }) =>
+      createDeal({
+        company_id: args.companyId,
+        screening_run_id: args.runId,
+        stage: "identified",
+      }),
+    onSuccess: async (_deal, variables) => {
+      setPipelinedIds((prev) =>
+        prev.includes(variables.companyId) ? prev : [...prev, variables.companyId],
+      );
+      await queryClient.invalidateQueries({ queryKey: ["pipeline-deals"] });
+      await queryClient.invalidateQueries({ queryKey: ["dashboard-overview"] });
+    },
+  }));
 
   const runsQuery = useQuery(() => ({
     queryKey: ["screenings"],
@@ -215,6 +234,7 @@ export function RankingsPage() {
                         <th class="px-3 py-3 text-right">Risque</th>
                         <th class="px-4 py-3 text-right">Score</th>
                         <th class="px-4 py-3">Synthèse</th>
+                        <th class="px-4 py-3 text-right">Pipeline</th>
                       </tr>
                     </thead>
                     <tbody class="divide-y divide-border">
@@ -296,6 +316,35 @@ export function RankingsPage() {
                                     </Badge>
                                   </Show>
                                 </div>
+                              </td>
+                              <td class="px-4 py-3 text-right">
+                                <Show
+                                  when={!pipelinedIds().includes(item.company_id)}
+                                  fallback={
+                                    <span class="inline-flex items-center gap-1 text-xs font-medium text-success">
+                                      <Check size={13} />
+                                      Ajouté
+                                    </span>
+                                  }
+                                >
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    disabled={addDealMutation.isPending}
+                                    onClick={() => {
+                                      const run = data().screening_run;
+                                      if (run) {
+                                        addDealMutation.mutate({
+                                          companyId: item.company_id,
+                                          runId: run.id,
+                                        });
+                                      }
+                                    }}
+                                  >
+                                    <Kanban size={13} />
+                                    Suivre
+                                  </Button>
+                                </Show>
                               </td>
                             </tr>
                           );
