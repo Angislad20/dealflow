@@ -1,8 +1,10 @@
 import csv
 import io
+import unicodedata
 import uuid
 from decimal import Decimal, InvalidOperation
 
+from openpyxl import load_workbook
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -20,6 +22,116 @@ from app.schemas.company import (
     FinancialRecordRead,
 )
 
+IMPORT_TEMPLATE_CSV = (
+    "nom,pays,secteur,ville,devise,exercice,chiffre_affaires,ebitda,"
+    "resultat_net,dette_totale,tresorerie\n"
+    "Exemple Agro SA,CI,Agro-industrie,Abidjan,USD,2025,25000000,5500000,"
+    "3100000,7000000,2800000\n"
+)
+
+HEADER_ALIASES: dict[str, str] = {
+    "name": "name",
+    "nom": "name",
+    "entreprise": "name",
+    "raison_sociale": "name",
+    "company": "name",
+    "country": "country",
+    "pays": "country",
+    "sector": "sector",
+    "secteur": "sector",
+    "city": "city",
+    "ville": "city",
+    "website": "website",
+    "site_web": "website",
+    "description": "description",
+    "founded_year": "founded_year",
+    "annee_creation": "founded_year",
+    "employee_count": "employee_count",
+    "effectif": "employee_count",
+    "employes": "employee_count",
+    "currency": "currency",
+    "devise": "currency",
+    "fiscal_year": "fiscal_year",
+    "exercice": "fiscal_year",
+    "annee": "fiscal_year",
+    "revenue": "revenue",
+    "chiffre_affaires": "revenue",
+    "ca": "revenue",
+    "ebitda": "ebitda",
+    "net_income": "net_income",
+    "resultat_net": "net_income",
+    "total_assets": "total_assets",
+    "actif_total": "total_assets",
+    "total_debt": "total_debt",
+    "dette_totale": "total_debt",
+    "dette": "total_debt",
+    "cash": "cash",
+    "tresorerie": "cash",
+    "equity": "equity",
+    "fonds_propres": "equity",
+    "capex": "capex",
+    "is_synthetic": "is_synthetic",
+}
+
+SECTOR_ALIASES: dict[str, Sector] = {
+    "agro_industry": Sector.AGRO_INDUSTRY,
+    "agro-industrie": Sector.AGRO_INDUSTRY,
+    "agro industrie": Sector.AGRO_INDUSTRY,
+    "agroindustrie": Sector.AGRO_INDUSTRY,
+    "tech_telecom": Sector.TECH_TELECOM,
+    "tech & telecoms": Sector.TECH_TELECOM,
+    "technologies et telecommunications": Sector.TECH_TELECOM,
+    "technologie": Sector.TECH_TELECOM,
+    "manufacturing": Sector.MANUFACTURING,
+    "industrie et manufacturing": Sector.MANUFACTURING,
+    "industrie & manufacturing": Sector.MANUFACTURING,
+    "industrie": Sector.MANUFACTURING,
+    "energy": Sector.ENERGY,
+    "energie": Sector.ENERGY,
+    "healthcare": Sector.HEALTHCARE,
+    "sante": Sector.HEALTHCARE,
+    "financial_services": Sector.FINANCIAL_SERVICES,
+    "services financiers": Sector.FINANCIAL_SERVICES,
+    "finance": Sector.FINANCIAL_SERVICES,
+    "logistics_transport": Sector.LOGISTICS_TRANSPORT,
+    "logistique et transport": Sector.LOGISTICS_TRANSPORT,
+    "logistique & transport": Sector.LOGISTICS_TRANSPORT,
+    "logistique": Sector.LOGISTICS_TRANSPORT,
+}
+
+
+def _normalize_key(raw: str) -> str:
+    nfkd = unicodedata.normalize("NFKD", raw.strip().lower())
+    ascii_only = "".join(ch for ch in nfkd if not unicodedata.combining(ch))
+    return ascii_only.replace("'", "").replace(" ", "_").replace("-", "_")
+
+
+def _parse_sector(raw: str) -> Sector:
+    cleaned = raw.strip()
+    if not cleaned:
+        raise ValueError("Secteur obligatoire.")
+    nfkd = unicodedata.normalize("NFKD", cleaned.lower())
+    ascii_only = "".join(ch for ch in nfkd if not unicodedata.combining(ch)).strip()
+    if ascii_only in SECTOR_ALIASES:
+        return SECTOR_ALIASES[ascii_only]
+    return Sector(cleaned.lower())
+
+
+def _decode_csv_bytes(content: bytes) -> str:
+    for encoding in ("utf-8-sig", "cp1252", "latin-1"):
+        try:
+            return content.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+    raise ValueError("Impossible de lire l'encodage du fichier.")
+
+
+def _detect_csv_delimiter(text: str) -> str:
+    first_line = text.splitlines()[0] if text.splitlines() else ""
+    if first_line.count(";") > first_line.count(","):
+        return ";"
+    return ","
+
 
 def compute_ebitda_margin(revenue: Decimal | None, ebitda: Decimal | None) -> Decimal | None:
     if revenue is None or ebitda is None or revenue == 0:
@@ -30,13 +142,13 @@ def compute_ebitda_margin(revenue: Decimal | None, ebitda: Decimal | None) -> De
 def _parse_optional_decimal(raw: str | None) -> Decimal | None:
     if raw is None:
         return None
-    cleaned = raw.strip()
+    cleaned = raw.strip().replace(" ", "").replace(",", ".")
     if not cleaned:
         return None
     try:
         return Decimal(cleaned)
     except InvalidOperation as exc:
-        raise ValueError(f"Invalid decimal value: {raw!r}") from exc
+        raise ValueError(f"Valeur numérique invalide : {raw!r}") from exc
 
 
 def _parse_optional_int(raw: str | None) -> int | None:
@@ -45,13 +157,13 @@ def _parse_optional_int(raw: str | None) -> int | None:
     cleaned = raw.strip()
     if not cleaned:
         return None
-    return int(cleaned)
+    return int(Decimal(cleaned))
 
 
 def _parse_bool(raw: str | None) -> bool:
     if raw is None:
         return False
-    return raw.strip().lower() in {"1", "true", "yes", "y"}
+    return raw.strip().lower() in {"1", "true", "yes", "y", "oui"}
 
 
 def _to_summary(company: Company) -> CompanySummary:
@@ -169,28 +281,70 @@ class CompanyService:
             return None
         return await self._repository.upsert_financial_record(session, company_id, payload)
 
-    async def import_csv(
+    def _extract_rows_from_csv(self, content: bytes) -> list[dict[str, str]]:
+        text = _decode_csv_bytes(content)
+        delimiter = _detect_csv_delimiter(text)
+        reader = csv.DictReader(io.StringIO(text), delimiter=delimiter)
+        rows: list[dict[str, str]] = []
+        for raw_row in reader:
+            normalized: dict[str, str] = {}
+            for key, val in raw_row.items():
+                if not key:
+                    continue
+                canonical = HEADER_ALIASES.get(_normalize_key(key))
+                if canonical:
+                    normalized[canonical] = val.strip() if val is not None else ""
+            if any(normalized.values()):
+                rows.append(normalized)
+        return rows
+
+    def _extract_rows_from_excel(self, content: bytes) -> list[dict[str, str]]:
+        workbook = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
+        sheet = workbook.active
+        if sheet is None:
+            return []
+        iterator = sheet.iter_rows(values_only=True)
+        header_row = next(iterator, None)
+        if not header_row:
+            return []
+
+        canonical_headers = [
+            HEADER_ALIASES.get(_normalize_key(str(cell))) if cell is not None else None
+            for cell in header_row
+        ]
+        rows: list[dict[str, str]] = []
+        for values in iterator:
+            normalized: dict[str, str] = {}
+            for col_name, cell in zip(canonical_headers, values, strict=False):
+                if col_name and cell is not None:
+                    normalized[col_name] = str(cell).strip()
+            if any(normalized.values()):
+                rows.append(normalized)
+        workbook.close()
+        return rows
+
+    async def import_tabular_file(
         self,
         session: AsyncSession,
         content: bytes,
         *,
-        source_name: str = "CSV Import",
+        filename: str,
     ) -> CSVImportResponse:
-        text = content.decode("utf-8-sig")
-        reader = csv.DictReader(io.StringIO(text))
+        is_excel = filename.lower().endswith(".xlsx")
+        source_type = DataSourceType.EXCEL_IMPORT if is_excel else DataSourceType.CSV_IMPORT
+        rows = (
+            self._extract_rows_from_excel(content)
+            if is_excel
+            else self._extract_rows_from_csv(content)
+        )
 
         imported = 0
         skipped = 0
         errors: list[CSVImportRowError] = []
 
-        for row_num, raw_row in enumerate(reader, start=2):
-            row = {
-                k.strip().lower(): (v.strip() if v is not None else "")
-                for k, v in raw_row.items()
-                if k
-            }
+        for row_num, row in enumerate(rows, start=2):
             try:
-                currency = row.get("currency") or "XOF"
+                currency = row.get("currency") or "USD"
                 fiscal_year = _parse_optional_int(row.get("fiscal_year"))
 
                 financial_records: list[FinancialRecordCreate] = []
@@ -207,23 +361,23 @@ class CompanyService:
                             cash=_parse_optional_decimal(row.get("cash")),
                             equity=_parse_optional_decimal(row.get("equity")),
                             capex=_parse_optional_decimal(row.get("capex")),
-                            source_name=source_name,
-                            source_type=DataSourceType.CSV_IMPORT,
+                            source_name=filename,
+                            source_type=source_type,
                         )
                     )
 
                 payload = CompanyCreate(
                     name=row.get("name", ""),
                     country=row.get("country", ""),
-                    sector=Sector(row.get("sector", "")),
+                    sector=_parse_sector(row.get("sector", "")),
                     city=row.get("city") or None,
                     website=row.get("website") or None,
                     description=row.get("description") or None,
                     founded_year=_parse_optional_int(row.get("founded_year")),
                     employee_count=_parse_optional_int(row.get("employee_count")),
                     currency=currency,
-                    source_name=source_name,
-                    source_type=DataSourceType.CSV_IMPORT,
+                    source_name=filename,
+                    source_type=source_type,
                     is_synthetic=_parse_bool(row.get("is_synthetic")),
                     financial_records=financial_records,
                 )
