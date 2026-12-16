@@ -212,20 +212,87 @@ class CompanyService:
         *,
         country: str | None = None,
         sector: str | None = None,
+        currency: str | None = None,
+        validation_status: str | None = None,
         search: str | None = None,
+        min_revenue: Decimal | None = None,
+        min_ebitda_margin: Decimal | None = None,
+        incomplete_only: bool = False,
+        sort_by: str = "name",
+        sort_dir: str = "asc",
         limit: int = 50,
         offset: int = 0,
     ) -> CompanyListResponse:
+        needs_memory_processing = (
+            min_revenue is not None
+            or min_ebitda_margin is not None
+            or incomplete_only
+            or sort_by != "name"
+            or sort_dir != "asc"
+        )
         companies, total = await self._repository.list_companies(
             session,
             country=country,
             sector=sector,
+            currency=currency,
+            validation_status=validation_status,
             search=search,
-            limit=limit,
-            offset=offset,
+            limit=None if needs_memory_processing else limit,
+            offset=0 if needs_memory_processing else offset,
         )
+
+        summaries = [_to_summary(company) for company in companies]
+
+        if min_revenue is not None:
+            summaries = [
+                item
+                for item in summaries
+                if item.latest_revenue is not None and item.latest_revenue >= min_revenue
+            ]
+
+        if min_ebitda_margin is not None:
+            summaries = [
+                item
+                for item in summaries
+                if item.ebitda_margin is not None and item.ebitda_margin >= min_ebitda_margin
+            ]
+
+        if incomplete_only:
+            company_by_id = {c.id: c for c in companies}
+            incomplete_ids: set[uuid.UUID] = set()
+            for comp_id, comp in company_by_id.items():
+                latest = comp.financial_records[0] if comp.financial_records else None
+                if (
+                    latest is None
+                    or latest.revenue is None
+                    or latest.ebitda is None
+                    or latest.net_income is None
+                ):
+                    incomplete_ids.add(comp_id)
+            summaries = [item for item in summaries if item.id in incomplete_ids]
+
+        reverse = sort_dir.lower() == "desc"
+        if sort_by == "name":
+            summaries.sort(key=lambda item: item.name.lower(), reverse=reverse)
+        elif sort_by == "country":
+            summaries.sort(key=lambda item: (item.country, item.name.lower()), reverse=reverse)
+        elif sort_by in {"revenue", "ebitda", "ebitda_margin"}:
+            attr = {
+                "revenue": "latest_revenue",
+                "ebitda": "latest_ebitda",
+                "ebitda_margin": "ebitda_margin",
+            }[sort_by]
+            present = [item for item in summaries if getattr(item, attr) is not None]
+            missing = [item for item in summaries if getattr(item, attr) is None]
+            present.sort(key=lambda item: getattr(item, attr), reverse=reverse)
+            summaries = present + missing
+
+        if needs_memory_processing:
+            total = len(summaries)
+            summaries = summaries[offset : offset + limit]
+
         return CompanyListResponse(
-            items=[_to_summary(company) for company in companies],
+            items=summaries,
             total=total,
             limit=limit,
             offset=offset,
