@@ -105,3 +105,9 @@ docker compose -f compose.prod.yaml up --build -d
 ```
 
 L'application complète (Nginx + SPA SolidJS + proxy `/api/v1` vers FastAPI + PostgreSQL 16 + migrations Alembic automatiques au démarrage) est servie sur `http://localhost:8080`.
+
+---
+
+## Licence
+
+Distribué sous licence **Apache 2.0** — Copyright © 2026 **Christ KOFFI**. Voir le fichier [LICENSE](LICENSE) pour plus de détails.
