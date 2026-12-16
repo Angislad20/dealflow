@@ -11,11 +11,8 @@ import {
   ScreeningHistoryPage,
   ScreeningPage,
 } from "../../features/screening/ScreeningPage";
-import {
-  DataSourcesPage,
-  PreferencesPage,
-  ThesesPage,
-} from "../../features/settings/SettingsPages";
+import { DataSourcesPage, PreferencesPage } from "../../features/settings/SettingsPages";
+import { ThesesPage } from "../../features/settings/ThesesPage";
 
 export const appRoutes: RouteDefinition[] = [
   {
