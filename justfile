@@ -41,6 +41,10 @@ db-reset:
 db-migrate:
     cd backend && uv run alembic upgrade head
 
+# Seed realistic synthetic West Africa demo dataset
+db-seed:
+    cd backend && uv run python -m app.db.seed
+
 # --- Development ---
 
 # Run FastAPI backend with hot reload

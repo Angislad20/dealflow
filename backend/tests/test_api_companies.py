@@ -1,0 +1,137 @@
+import uuid
+
+from httpx import AsyncClient
+
+
+async def test_create_get_update_delete_company(async_client: AsyncClient) -> None:
+    create_resp = await async_client.post(
+        "/api/v1/companies",
+        json={
+            "name": "Abidjan Cocoa Mill",
+            "country": "ci",
+            "sector": "agro_industry",
+            "city": "Abidjan",
+            "currency": "xof",
+            "is_synthetic": True,
+            "financial_records": [
+                {
+                    "fiscal_year": 2025,
+                    "currency": "XOF",
+                    "revenue": "10000000000.00",
+                    "ebitda": "2250000000.00",
+                }
+            ],
+        },
+    )
+    assert create_resp.status_code == 201
+    created = create_resp.json()
+    company_id = created["id"]
+    assert created["country"] == "CI"
+    assert created["currency"] == "XOF"
+    assert created["latest_fiscal_year"] == 2025
+    assert created["ebitda_margin"] == "22.50"
+    assert created["financial_records"][0]["net_income"] is None
+
+    get_resp = await async_client.get(f"/api/v1/companies/{company_id}")
+    assert get_resp.status_code == 200
+    assert get_resp.json()["name"] == "Abidjan Cocoa Mill"
+
+    patch_resp = await async_client.patch(
+        f"/api/v1/companies/{company_id}",
+        json={"city": "San-Pédro", "employee_count": 320},
+    )
+    assert patch_resp.status_code == 200
+    assert patch_resp.json()["city"] == "San-Pédro"
+    assert patch_resp.json()["employee_count"] == 320
+
+    delete_resp = await async_client.delete(f"/api/v1/companies/{company_id}")
+    assert delete_resp.status_code == 204
+
+    missing_resp = await async_client.get(f"/api/v1/companies/{company_id}")
+    assert missing_resp.status_code == 404
+
+
+async def test_list_companies_with_filters(async_client: AsyncClient) -> None:
+    await async_client.post(
+        "/api/v1/companies",
+        json={"name": "Dakar Solar Power", "country": "SN", "sector": "energy"},
+    )
+    await async_client.post(
+        "/api/v1/companies",
+        json={"name": "Accra MedLabs", "country": "GH", "sector": "healthcare"},
+    )
+
+    by_country = await async_client.get("/api/v1/companies", params={"country": "SN"})
+    assert by_country.status_code == 200
+    assert by_country.json()["total"] == 1
+    assert by_country.json()["items"][0]["name"] == "Dakar Solar Power"
+
+    by_search = await async_client.get("/api/v1/companies", params={"search": "MedLabs"})
+    assert by_search.status_code == 200
+    assert by_search.json()["total"] == 1
+    assert by_search.json()["items"][0]["country"] == "GH"
+
+
+async def test_upsert_financial_record(async_client: AsyncClient) -> None:
+    create_resp = await async_client.post(
+        "/api/v1/companies",
+        json={"name": "Tema Logistics Hub", "country": "GH", "sector": "logistics_transport"},
+    )
+    company_id = create_resp.json()["id"]
+
+    put_resp = await async_client.put(
+        f"/api/v1/companies/{company_id}/financials",
+        json={
+            "fiscal_year": 2025,
+            "currency": "GHS",
+            "revenue": "50000000.00",
+            "ebitda": "10000000.00",
+        },
+    )
+    assert put_resp.status_code == 200
+    assert put_resp.json()["revenue"] == "50000000.00"
+
+    update_resp = await async_client.put(
+        f"/api/v1/companies/{company_id}/financials",
+        json={
+            "fiscal_year": 2025,
+            "currency": "GHS",
+            "revenue": "55000000.00",
+            "ebitda": "11000000.00",
+        },
+    )
+    assert update_resp.status_code == 200
+    assert update_resp.json()["revenue"] == "55000000.00"
+
+    detail = (await async_client.get(f"/api/v1/companies/{company_id}")).json()
+    assert len(detail["financial_records"]) == 1
+    assert detail["ebitda_margin"] == "20.00"
+
+
+async def test_import_companies_csv(async_client: AsyncClient) -> None:
+    csv_payload = (
+        b"name,country,sector,city,currency,fiscal_year,revenue,ebitda,is_synthetic\n"
+        b"Lagune FinTech,CI,financial_services,Abidjan,XOF,2025,4200000000,950000000,true\n"
+        b"Invalid Sector Co,SN,unknown_sector,Dakar,XOF,2025,1000,200,true\n"
+    )
+
+    response = await async_client.post(
+        "/api/v1/companies/import",
+        files={"file": ("west_africa.csv", csv_payload, "text/csv")},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["imported"] == 1
+    assert body["skipped"] == 1
+    assert len(body["errors"]) == 1
+    assert body["errors"][0]["row"] == 3
+
+    listed = (await async_client.get("/api/v1/companies")).json()
+    assert listed["total"] == 1
+    assert listed["items"][0]["name"] == "Lagune FinTech"
+    assert listed["items"][0]["source_type"] == "csv_import"
+
+
+async def test_get_missing_company_returns_404(async_client: AsyncClient) -> None:
+    response = await async_client.get(f"/api/v1/companies/{uuid.uuid4()}")
+    assert response.status_code == 404
