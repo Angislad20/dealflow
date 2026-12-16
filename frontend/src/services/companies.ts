@@ -76,10 +76,19 @@ export interface CompanyListResponse {
   offset: number;
 }
 
+export type CompanySortField = "name" | "country" | "revenue" | "ebitda" | "ebitda_margin";
+export type SortDirection = "asc" | "desc";
+
 export interface CompanyListParams {
   country?: string;
   sector?: Sector | "";
+  currency?: string;
+  validation_status?: ValidationStatus | "";
   search?: string;
+  min_ebitda_margin?: string;
+  incomplete_only?: boolean;
+  sort_by?: CompanySortField;
+  sort_dir?: SortDirection;
   limit?: number;
   offset?: number;
 }
@@ -131,7 +140,13 @@ export function listCompanies(params: CompanyListParams = {}): Promise<CompanyLi
   const searchParams = new URLSearchParams();
   if (params.country) searchParams.set("country", params.country);
   if (params.sector) searchParams.set("sector", params.sector);
+  if (params.currency) searchParams.set("currency", params.currency);
+  if (params.validation_status) searchParams.set("validation_status", params.validation_status);
   if (params.search?.trim()) searchParams.set("search", params.search.trim());
+  if (params.min_ebitda_margin) searchParams.set("min_ebitda_margin", params.min_ebitda_margin);
+  if (params.incomplete_only) searchParams.set("incomplete_only", "true");
+  if (params.sort_by) searchParams.set("sort_by", params.sort_by);
+  if (params.sort_dir) searchParams.set("sort_dir", params.sort_dir);
   if (params.limit !== undefined) searchParams.set("limit", String(params.limit));
   if (params.offset !== undefined) searchParams.set("offset", String(params.offset));
 
