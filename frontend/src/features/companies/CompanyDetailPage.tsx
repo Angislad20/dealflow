@@ -5,6 +5,7 @@ import { For, Match, Show, Switch, createSignal } from "solid-js";
 
 import { PageShell } from "../../components/navigation/PageShell";
 import { Badge, Button, Card, Input, type BadgeVariant } from "../../components/ui";
+import { t, type TranslationKey } from "../../i18n/translations";
 import {
   getCompany,
   upsertFinancialRecord,
@@ -12,19 +13,25 @@ import {
   type FinancialRecordPayload,
   type ValidationStatus,
 } from "../../services/companies";
-import { SECTOR_LABELS, formatCountry, formatMoney, formatPercent } from "../../services/format";
+import {
+  formatCountry,
+  formatMoney,
+  formatPercent,
+  formatSector,
+  formatValidationStatus,
+} from "../../services/format";
 import { analyzeCompany, listCompanyAnalyses } from "../../services/intelligence";
 import { createDeal } from "../../services/pipeline";
 import { listCompanyScreenings } from "../../services/screenings";
 
 type CompanyTab = "overview" | "financials" | "documents" | "ai_analysis" | "screening_history";
 
-const TABS: { id: CompanyTab; label: string }[] = [
-  { id: "overview", label: "Synthèse" },
-  { id: "financials", label: "Finances" },
-  { id: "documents", label: "Documents" },
-  { id: "ai_analysis", label: "Analyse IA" },
-  { id: "screening_history", label: "Historique de screening" },
+const TABS: { id: CompanyTab; labelKey: TranslationKey }[] = [
+  { id: "overview", labelKey: "comp.tabOverview" },
+  { id: "financials", labelKey: "comp.tabFinancials" },
+  { id: "documents", labelKey: "comp.tabDocuments" },
+  { id: "ai_analysis", labelKey: "comp.tabAi" },
+  { id: "screening_history", labelKey: "comp.tabHistory" },
 ];
 
 const SOURCE_TYPE_LABELS: Record<DataSourceType, string> = {
@@ -35,12 +42,6 @@ const SOURCE_TYPE_LABELS: Record<DataSourceType, string> = {
   public_api: "API publique",
   public_registry: "Registre public",
   synthetic: "Jeu de démonstration",
-};
-
-const VALIDATION_LABELS: Record<ValidationStatus, string> = {
-  verified: "Vérifiée",
-  pending: "En attente",
-  flagged: "À vérifier",
 };
 
 function validationBadgeVariant(status: ValidationStatus): BadgeVariant {
@@ -145,7 +146,7 @@ export function CompanyDetailPage() {
           class="inline-flex items-center gap-1.5 text-xs font-medium text-text-muted transition-colors hover:text-text"
         >
           <ArrowLeft size={14} />
-          Retour aux entreprises
+          {t("comp.back")}
         </A>
       </div>
 
@@ -167,14 +168,14 @@ export function CompanyDetailPage() {
         {(company) => (
           <PageShell
             title={company().name}
-            description={`${formatCountry(company().country)}${company().city ? ` · ${company().city}` : ""} · ${SECTOR_LABELS[company().sector]}`}
+            description={`${formatCountry(company().country)}${company().city ? ` · ${company().city}` : ""} · ${formatSector(company().sector)}`}
             actions={
               <div class="flex flex-wrap items-center gap-2">
                 <Show when={company().is_synthetic}>
-                  <Badge variant="accent">Démo</Badge>
+                  <Badge variant="accent">{t("common.demo")}</Badge>
                 </Show>
                 <Badge variant={validationBadgeVariant(company().validation_status)}>
-                  {VALIDATION_LABELS[company().validation_status]}
+                  {formatValidationStatus(company().validation_status)}
                 </Badge>
                 <Show
                   when={!addedToPipeline()}
@@ -184,7 +185,7 @@ export function CompanyDetailPage() {
                       class="inline-flex h-8 items-center gap-1.5 rounded-sm border border-success/30 bg-success-soft px-3 text-xs font-medium text-success"
                     >
                       <Check size={13} />
-                      Dans le pipeline →
+                      {t("comp.inPipeline")}
                     </A>
                   }
                 >
@@ -195,7 +196,7 @@ export function CompanyDetailPage() {
                     onClick={() => addToPipelineMutation.mutate()}
                   >
                     <Kanban size={13} />
-                    {addToPipelineMutation.isPending ? "Ajout..." : "Ajouter au pipeline"}
+                    {addToPipelineMutation.isPending ? "..." : t("comp.addToPipeline")}
                   </Button>
                 </Show>
               </div>
@@ -203,7 +204,7 @@ export function CompanyDetailPage() {
           >
             <div
               role="tablist"
-              aria-label="Sections de la fiche entreprise"
+              aria-label="Sections"
               class="flex flex-wrap gap-1 border-b border-border"
             >
               <For each={TABS}>
@@ -219,7 +220,7 @@ export function CompanyDetailPage() {
                         : "border-transparent text-text-muted hover:text-text"
                     }`}
                   >
-                    {tab.label}
+                    {t(tab.labelKey)}
                   </button>
                 )}
               </For>
@@ -308,7 +309,7 @@ export function CompanyDetailPage() {
                           <dt class="text-text-muted">Statut de validation</dt>
                           <dd class="mt-1">
                             <Badge variant={validationBadgeVariant(company().validation_status)}>
-                              {VALIDATION_LABELS[company().validation_status]}
+                              {formatValidationStatus(company().validation_status)}
                             </Badge>
                           </dd>
                         </div>

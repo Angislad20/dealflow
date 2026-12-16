@@ -3,6 +3,7 @@ import { X } from "lucide-solid";
 import { For, Show } from "solid-js";
 import { Dynamic } from "solid-js/web";
 
+import { t } from "../../i18n/translations";
 import { NAV_ITEMS, type NavItem } from "./navItems";
 
 export interface SidebarProps {
@@ -23,7 +24,7 @@ function NavLinkItem(props: { item: NavItem; onNavigate: () => void }) {
       inactiveClass="text-sidebar-muted hover:bg-sidebar-surface/60 hover:text-sidebar-text"
     >
       <Dynamic component={props.item.icon} size={16} class="shrink-0" />
-      <span class="truncate">{props.item.label}</span>
+      <span class="truncate">{t(props.item.labelKey)}</span>
     </A>
   );
 }
@@ -47,16 +48,16 @@ export function Sidebar(props: SidebarProps) {
           type="button"
           onClick={() => props.onClose()}
           class="rounded-sm p-1 text-sidebar-muted hover:bg-sidebar-surface hover:text-sidebar-text lg:hidden"
-          aria-label="Fermer la navigation"
+          aria-label={t("nav.closeMenu")}
         >
           <X size={18} />
         </button>
       </div>
 
-      <nav class="flex-1 space-y-6 overflow-y-auto px-3 py-4" aria-label="Navigation principale">
+      <nav class="flex-1 space-y-6 overflow-y-auto px-3 py-4" aria-label={t("nav.mainAria")}>
         <div>
           <p class="mb-2 px-3 text-[11px] font-semibold tracking-[0.12em] text-sidebar-muted/80 uppercase">
-            Espace de travail
+            {t("nav.workspace")}
           </p>
           <ul class="space-y-0.5">
             <For each={WORKSPACE_ITEMS}>
@@ -71,7 +72,7 @@ export function Sidebar(props: SidebarProps) {
 
         <div>
           <p class="mb-2 px-3 text-[11px] font-semibold tracking-[0.12em] text-sidebar-muted/80 uppercase">
-            Configuration
+            {t("nav.configuration")}
           </p>
           <ul class="space-y-0.5">
             <For each={SETTINGS_ITEMS}>
@@ -86,7 +87,7 @@ export function Sidebar(props: SidebarProps) {
       </nav>
 
       <div class="border-t border-white/10 px-4 py-3 text-xs text-sidebar-muted">
-        <p class="font-medium text-sidebar-text">Fonds Afrique de l'Ouest I</p>
+        <p class="font-medium text-sidebar-text">{t("nav.fundName")}</p>
         <p class="mt-0.5 text-[11px]">CI · SN · GH</p>
       </div>
     </div>

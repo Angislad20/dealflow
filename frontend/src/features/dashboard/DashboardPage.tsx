@@ -5,13 +5,9 @@ import { For, Show } from "solid-js";
 
 import { PageShell } from "../../components/navigation/PageShell";
 import { Badge, Card } from "../../components/ui";
+import { t } from "../../i18n/translations";
 import { getDashboardOverview } from "../../services/dashboard";
-import { SECTOR_LABELS, formatCountry } from "../../services/format";
-import { DEAL_STAGES, type DealStage } from "../../services/pipeline";
-
-function stageLabel(stage: DealStage): string {
-  return DEAL_STAGES.find((item) => item.id === stage)?.label ?? stage;
-}
+import { formatCountry, formatDealStage, formatSector } from "../../services/format";
 
 export function DashboardPage() {
   const overviewQuery = useQuery(() => ({
@@ -21,8 +17,8 @@ export function DashboardPage() {
 
   return (
     <PageShell
-      title="Vue d'ensemble"
-      description="Suivi quotidien de votre univers d'entreprises, des screenings, alertes de qualité et opportunités prioritaires."
+      title={t("dash.title")}
+      description={t("dash.subtitle")}
       actions={
         <>
           <A
@@ -30,29 +26,27 @@ export function DashboardPage() {
             class="inline-flex h-8 items-center gap-1.5 rounded-sm border border-border-strong bg-surface px-3 text-xs font-medium text-text hover:bg-surface-subtle"
           >
             <Building2 size={14} />
-            Entreprises
+            {t("nav.companies")}
           </A>
           <A
             href="/screening"
             class="inline-flex h-8 items-center gap-1.5 rounded-sm bg-[#242424] px-3 text-xs font-medium text-[#F4F1EB] hover:bg-[#383633] dark:bg-accent dark:text-[#242424]"
           >
             <Play size={13} />
-            Lancer un screening
+            {t("dash.runScreening")}
           </A>
         </>
       }
     >
       <Show when={overviewQuery.isPending}>
         <Card>
-          <p class="text-sm text-text-muted">Chargement du tableau de bord...</p>
+          <p class="text-sm text-text-muted">{t("common.loading")}</p>
         </Card>
       </Show>
 
       <Show when={overviewQuery.isError}>
         <Card>
-          <p class="text-sm text-danger">
-            Impossible de charger le tableau de bord : {overviewQuery.error?.message}
-          </p>
+          <p class="text-sm text-danger">{overviewQuery.error?.message}</p>
         </Card>
       </Show>
 
@@ -60,31 +54,31 @@ export function DashboardPage() {
         {(data) => (
           <div class="space-y-6">
             <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <Card title="Entreprises suivies">
+              <Card title={t("dash.kpiCompanies")}>
                 <p class="text-2xl font-semibold tabular-nums">{data().total_companies}</p>
-                <p class="mt-1 text-xs text-text-muted">Univers CI · SN · GH</p>
+                <p class="mt-1 text-xs text-text-muted">{t("dash.kpiCompaniesSub")}</p>
               </Card>
-              <Card title="Thèses actives">
+              <Card title={t("dash.kpiTheses")}>
                 <p class="text-2xl font-semibold tabular-nums">{data().active_theses}</p>
-                <p class="mt-1 text-xs text-text-muted">Critères configurables</p>
+                <p class="mt-1 text-xs text-text-muted">{t("dash.kpiThesesSub")}</p>
               </Card>
-              <Card title="Screenings exécutés">
+              <Card title={t("dash.kpiScreenings")}>
                 <p class="text-2xl font-semibold tabular-nums">{data().screenings_count}</p>
-                <p class="mt-1 text-xs text-text-muted">Snapshots archivés</p>
+                <p class="mt-1 text-xs text-text-muted">{t("dash.kpiScreeningsSub")}</p>
               </Card>
-              <Card title="Opportunités en pipeline">
+              <Card title={t("dash.kpiPipeline")}>
                 <p class="text-2xl font-semibold tabular-nums">{data().active_pipeline_deals}</p>
-                <p class="mt-1 text-xs text-text-muted">Hors dossiers rejetés</p>
+                <p class="mt-1 text-xs text-text-muted">{t("dash.kpiPipelineSub")}</p>
               </Card>
             </div>
 
             <div class="grid gap-6 lg:grid-cols-3">
               <Card
-                title="Opportunités prioritaires"
-                subtitle="Meilleurs scores du dernier screening exécuté"
+                title={t("dash.topOpps")}
+                subtitle={t("dash.topOppsSub")}
                 actions={
                   <A href="/rankings" class="text-xs font-medium text-accent hover:underline">
-                    Classement complet →
+                    {t("dash.fullRanking")}
                   </A>
                 }
                 class="lg:col-span-2"
@@ -92,11 +86,7 @@ export function DashboardPage() {
               >
                 <Show
                   when={data().top_opportunities.length > 0}
-                  fallback={
-                    <div class="p-6 text-sm text-text-muted">
-                      Lancez un screening pour identifier les opportunités prioritaires.
-                    </div>
-                  }
+                  fallback={<div class="p-6 text-sm text-text-muted">{t("dash.noOpps")}</div>}
                 >
                   <ul class="divide-y divide-border">
                     <For each={data().top_opportunities}>
@@ -114,7 +104,7 @@ export function DashboardPage() {
                                 {opp.company_name}
                               </A>
                               <p class="text-xs text-text-muted">
-                                {formatCountry(opp.country)} · {SECTOR_LABELS[opp.sector]}
+                                {formatCountry(opp.country)} · {formatSector(opp.sector)}
                               </p>
                             </div>
                           </div>
@@ -128,17 +118,10 @@ export function DashboardPage() {
                 </Show>
               </Card>
 
-              <Card
-                title="Alertes & points d'attention"
-                subtitle="Données manquantes ou dossiers à vérifier"
-              >
+              <Card title={t("dash.alerts")} subtitle={t("dash.alertsSub")}>
                 <Show
                   when={data().alerts.length > 0}
-                  fallback={
-                    <p class="text-xs text-success">
-                      Aucune alerte qualité active sur l'univers d'entreprises.
-                    </p>
-                  }
+                  fallback={<p class="text-xs text-success">{t("dash.noAlerts")}</p>}
                 >
                   <ul class="space-y-2.5">
                     <For each={data().alerts}>
@@ -169,21 +152,19 @@ export function DashboardPage() {
 
             <div class="grid gap-6 lg:grid-cols-2">
               <Card
-                title="Screenings récents"
+                title={t("dash.recentScreenings")}
                 actions={
                   <A
                     href="/screening/history"
                     class="text-xs font-medium text-accent hover:underline"
                   >
-                    Tout voir →
+                    {t("dash.seeAll")}
                   </A>
                 }
               >
                 <Show
                   when={data().recent_screenings.length > 0}
-                  fallback={
-                    <p class="text-xs text-text-muted">Aucun screening exécuté pour le moment.</p>
-                  }
+                  fallback={<p class="text-xs text-text-muted">{t("dash.noScreenings")}</p>}
                 >
                   <ul class="divide-y divide-border">
                     <For each={data().recent_screenings}>
@@ -197,7 +178,7 @@ export function DashboardPage() {
                               {run.name}
                             </A>
                             <p class="text-xs text-text-muted">
-                              {run.thesis_name} · {run.companies_evaluated} entreprise(s)
+                              {run.thesis_name} · {run.companies_evaluated} {t("common.companies")}
                             </p>
                           </div>
                           <Show when={run.average_score}>
@@ -213,20 +194,16 @@ export function DashboardPage() {
               </Card>
 
               <Card
-                title="Activité du pipeline"
+                title={t("dash.pipelineActivity")}
                 actions={
                   <A href="/pipeline" class="text-xs font-medium text-accent hover:underline">
-                    Ouvrir le Kanban →
+                    {t("dash.openKanban")}
                   </A>
                 }
               >
                 <Show
                   when={data().recent_deals.length > 0}
-                  fallback={
-                    <p class="text-xs text-text-muted">
-                      Aucune opportunité enregistrée dans le pipeline.
-                    </p>
-                  }
+                  fallback={<p class="text-xs text-text-muted">{t("dash.noDeals")}</p>}
                 >
                   <ul class="divide-y divide-border">
                     <For each={data().recent_deals}>
@@ -240,10 +217,10 @@ export function DashboardPage() {
                               {deal.company_name}
                             </A>
                             <p class="text-xs text-text-muted">
-                              {deal.owner_name ?? "Non assigné"}
+                              {deal.owner_name ?? t("dash.unassigned")}
                             </p>
                           </div>
-                          <Badge variant="neutral">{stageLabel(deal.stage)}</Badge>
+                          <Badge variant="neutral">{formatDealStage(deal.stage)}</Badge>
                         </li>
                       )}
                     </For>
