@@ -25,3 +25,11 @@ class ValidationStatus(StrEnum):
     PENDING = "pending"
     VERIFIED = "verified"
     FLAGGED = "flagged"
+
+
+class DealStage(StrEnum):
+    IDENTIFIED = "identified"
+    TO_REVIEW = "to_review"
+    SHORTLISTED = "shortlisted"
+    DEEP_DIVE = "deep_dive"
+    REJECTED = "rejected"
