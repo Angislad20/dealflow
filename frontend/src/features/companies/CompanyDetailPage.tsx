@@ -1,6 +1,6 @@
 import { A, useParams } from "@solidjs/router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/solid-query";
-import { ArrowLeft, Plus, Sparkles } from "lucide-solid";
+import { ArrowLeft, Check, Kanban, Plus, Sparkles } from "lucide-solid";
 import { For, Match, Show, Switch, createSignal } from "solid-js";
 
 import { PageShell } from "../../components/navigation/PageShell";
@@ -14,6 +14,7 @@ import {
 } from "../../services/companies";
 import { SECTOR_LABELS, formatCountry, formatMoney, formatPercent } from "../../services/format";
 import { analyzeCompany, listCompanyAnalyses } from "../../services/intelligence";
+import { createDeal } from "../../services/pipeline";
 import { listCompanyScreenings } from "../../services/screenings";
 
 type CompanyTab = "overview" | "financials" | "documents" | "ai_analysis" | "screening_history";
@@ -61,6 +62,7 @@ export function CompanyDetailPage() {
   const [totalDebt, setTotalDebt] = createSignal("");
   const [cash, setCash] = createSignal("");
   const [finError, setFinError] = createSignal<string | null>(null);
+  const [addedToPipeline, setAddedToPipeline] = createSignal(false);
 
   const companyQuery = useQuery(() => ({
     queryKey: ["company", params.id],
@@ -83,6 +85,15 @@ export function CompanyDetailPage() {
     mutationFn: () => analyzeCompany({ company_id: params.id }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["company-analyses", params.id] });
+    },
+  }));
+
+  const addToPipelineMutation = useMutation(() => ({
+    mutationFn: () => createDeal({ company_id: params.id, stage: "identified" }),
+    onSuccess: async () => {
+      setAddedToPipeline(true);
+      await queryClient.invalidateQueries({ queryKey: ["pipeline-deals"] });
+      await queryClient.invalidateQueries({ queryKey: ["dashboard-overview"] });
     },
   }));
 
@@ -158,13 +169,35 @@ export function CompanyDetailPage() {
             title={company().name}
             description={`${formatCountry(company().country)}${company().city ? ` · ${company().city}` : ""} · ${SECTOR_LABELS[company().sector]}`}
             actions={
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2">
                 <Show when={company().is_synthetic}>
                   <Badge variant="accent">Démo</Badge>
                 </Show>
                 <Badge variant={validationBadgeVariant(company().validation_status)}>
                   {VALIDATION_LABELS[company().validation_status]}
                 </Badge>
+                <Show
+                  when={!addedToPipeline()}
+                  fallback={
+                    <A
+                      href="/pipeline"
+                      class="inline-flex h-8 items-center gap-1.5 rounded-sm border border-success/30 bg-success-soft px-3 text-xs font-medium text-success"
+                    >
+                      <Check size={13} />
+                      Dans le pipeline →
+                    </A>
+                  }
+                >
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={addToPipelineMutation.isPending}
+                    onClick={() => addToPipelineMutation.mutate()}
+                  >
+                    <Kanban size={13} />
+                    {addToPipelineMutation.isPending ? "Ajout..." : "Ajouter au pipeline"}
+                  </Button>
+                </Show>
               </div>
             }
           >
