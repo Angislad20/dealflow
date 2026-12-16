@@ -97,14 +97,8 @@ export function Sidebar(props: SidebarProps) {
         </div>
       </nav>
 
-      <div class="border-t border-white/10 px-3 py-3">
-        <div class="mb-2 px-2 text-xs text-sidebar-muted">
-          <p class="truncate font-medium text-sidebar-text">
-            {authSession()?.organization.name ?? t("nav.fundName")}
-          </p>
-          <p class="mt-0.5 text-[11px]">CI · SN · GH</p>
-        </div>
-        <Show when={authSession()}>
+      <Show when={authSession()}>
+        <div class="border-t border-white/10 p-3">
           <button
             type="button"
             onClick={handleLogout}
@@ -113,8 +107,8 @@ export function Sidebar(props: SidebarProps) {
             <LogOut size={16} class="shrink-0" />
             <span>{locale() === "en" ? "Sign out" : "Déconnexion"}</span>
           </button>
-        </Show>
-      </div>
+        </div>
+      </Show>
     </div>
   );
 

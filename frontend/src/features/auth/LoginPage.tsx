@@ -138,8 +138,8 @@ export function LoginPage() {
               placeholder={
                 mode() === "register"
                   ? isEn()
-                    ? "Min. 8 characters"
-                    : "8 caractères minimum"
+                    ? "Min. 8 chars (A-z, 0-9, no emojis)"
+                    : "8 car. min (Maj, min, chiffre, sans émojis)"
                   : "••••••••"
               }
               value={password()}

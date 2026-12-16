@@ -32,9 +32,13 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
     }
     let detail = `Request failed (${response.status})`;
     try {
-      const payload = (await response.json()) as { detail?: string };
+      const payload = (await response.json()) as {
+        detail?: string | Array<{ msg?: string }>;
+      };
       if (typeof payload.detail === "string") {
         detail = payload.detail;
+      } else if (Array.isArray(payload.detail) && payload.detail[0]?.msg) {
+        detail = payload.detail[0].msg.replace(/^Value error,\s*/i, "");
       }
     } catch {
       // Ignore non-JSON error bodies

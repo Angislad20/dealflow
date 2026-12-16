@@ -7,14 +7,16 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.api.deps import CurrentUser, get_current_user
+from app.api.deps import CurrentUser, get_current_user, require_roles
 from app.core.database import get_db
 from app.core.security import create_access_token, hash_password, verify_password
 from app.models.auth import Organization, User
 from app.schemas.auth import (
     AuthResponse,
+    ChangePasswordRequest,
     LoginRequest,
     OrganizationRead,
+    OrganizationUpdateRequest,
     RegisterRequest,
     UserRead,
 )
@@ -124,3 +126,36 @@ async def me(
         user=UserRead.model_validate(user),
         organization=OrganizationRead.model_validate(user.organization),
     )
+
+
+@router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
+async def change_password(
+    payload: ChangePasswordRequest,
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> None:
+    user = (await db.execute(select(User).where(User.id == current_user.id))).scalar_one()
+    if not verify_password(payload.current_password, user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Current password is incorrect",
+        )
+    user.password_hash = hash_password(payload.new_password)
+    await db.commit()
+
+
+@router.patch("/organization", response_model=OrganizationRead)
+async def update_organization(
+    payload: OrganizationUpdateRequest,
+    current_user: Annotated[CurrentUser, Depends(require_roles("admin", "partner"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> OrganizationRead:
+    org = (
+        await db.execute(
+            select(Organization).where(Organization.id == current_user.organization_id)
+        )
+    ).scalar_one()
+    org.name = payload.name.strip()
+    await db.commit()
+    await db.refresh(org)
+    return OrganizationRead.model_validate(org)

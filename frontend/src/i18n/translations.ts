@@ -13,7 +13,7 @@ export const TRANSLATIONS = {
     "nav.pipeline": "Deal Pipeline",
     "nav.theses": "Thèses d'investissement",
     "nav.dataSources": "Sources de données",
-    "nav.preferences": "Préférences",
+    "nav.preferences": "Paramètres",
     "nav.fundName": "Fonds Afrique de l'Ouest I",
     "nav.mainAria": "Navigation principale",
     "nav.openMenu": "Ouvrir la navigation",
@@ -42,10 +42,10 @@ export const TRANSLATIONS = {
     "common.company": "Entreprise",
     "common.companies": "entreprise(s)",
 
-    // Preferences
-    "prefs.title": "Préférences",
+    // Preferences / Settings
+    "prefs.title": "Paramètres",
     "prefs.subtitle":
-      "Personnalisez la langue de l'interface, la devise d'affichage et l'apparence de votre espace de travail.",
+      "Gérez votre espace organisationnel, votre compte, la langue, la devise d'affichage et l'apparence.",
     "prefs.languageTitle": "Langue de l'interface & de l'IA",
     "prefs.languageSubtitle":
       "S'applique immédiatement à tous les écrans ainsi qu'aux réponses de l'assistant IA",
@@ -162,7 +162,7 @@ export const TRANSLATIONS = {
     "nav.pipeline": "Deal Pipeline",
     "nav.theses": "Investment Theses",
     "nav.dataSources": "Data Sources",
-    "nav.preferences": "Preferences",
+    "nav.preferences": "Settings",
     "nav.fundName": "West Africa Fund I",
     "nav.mainAria": "Main navigation",
     "nav.openMenu": "Open navigation",
@@ -191,10 +191,10 @@ export const TRANSLATIONS = {
     "common.company": "Company",
     "common.companies": "company(ies)",
 
-    // Preferences
-    "prefs.title": "Preferences",
+    // Preferences / Settings
+    "prefs.title": "Settings",
     "prefs.subtitle":
-      "Customize interface language, default display currency, and workspace appearance.",
+      "Manage your workspace organization, account security, interface language, display currency, and theme.",
     "prefs.languageTitle": "Interface & AI Language",
     "prefs.languageSubtitle":
       "Applies immediately across all screens as well as AI assistant responses",

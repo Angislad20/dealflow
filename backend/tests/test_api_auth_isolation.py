@@ -21,13 +21,36 @@ async def test_protected_routes_reject_unauthenticated_requests(anon_client: Asy
 
 
 async def test_register_login_and_strict_organization_isolation(anon_client: AsyncClient) -> None:
+    # Reject emoji-only or weak passwords on registration
+    emoji_reg = await anon_client.post(
+        "/api/v1/auth/register",
+        json={
+            "organization_name": "Emoji Fund",
+            "full_name": "Bad Password",
+            "email": "emoji@fund.ci",
+            "password": "😀😀😀😀😀😀😀😀",
+        },
+    )
+    assert emoji_reg.status_code == 422
+
+    weak_reg = await anon_client.post(
+        "/api/v1/auth/register",
+        json={
+            "organization_name": "Weak Fund",
+            "full_name": "Weak User",
+            "email": "weak@fund.ci",
+            "password": "weakpassword",
+        },
+    )
+    assert weak_reg.status_code == 422
+
     reg_a = await anon_client.post(
         "/api/v1/auth/register",
         json={
             "organization_name": "Alpha Capital CI",
             "full_name": "Alice Kouassi",
             "email": "alice@alpha.ci",
-            "password": "alpha-password-123",
+            "password": "Alpha-Password-123",
         },
     )
     assert reg_a.status_code == 201
@@ -40,7 +63,7 @@ async def test_register_login_and_strict_organization_isolation(anon_client: Asy
             "organization_name": "Beta Ventures SN",
             "full_name": "Babacar Diop",
             "email": "babacar@beta.sn",
-            "password": "beta-password-123",
+            "password": "Beta-Password-123",
         },
     )
     assert reg_b.status_code == 201
@@ -50,7 +73,7 @@ async def test_register_login_and_strict_organization_isolation(anon_client: Asy
     # Login verification
     login_a = await anon_client.post(
         "/api/v1/auth/login",
-        json={"email": "alice@alpha.ci", "password": "alpha-password-123"},
+        json={"email": "alice@alpha.ci", "password": "Alpha-Password-123"},
     )
     assert login_a.status_code == 200
     assert login_a.json()["organization"]["name"] == "Alpha Capital CI"
@@ -114,3 +137,25 @@ async def test_register_login_and_strict_organization_isolation(anon_client: Asy
     assert (
         await anon_client.get(f"/api/v1/screenings/{screening_a['id']}", headers=headers_b)
     ).status_code == 404
+
+    # Organization rename & password change
+    rename_resp = await anon_client.patch(
+        "/api/v1/auth/organization",
+        headers=headers_a,
+        json={"name": "Alpha Growth Partners"},
+    )
+    assert rename_resp.status_code == 200
+    assert rename_resp.json()["name"] == "Alpha Growth Partners"
+
+    pw_resp = await anon_client.post(
+        "/api/v1/auth/change-password",
+        headers=headers_a,
+        json={"current_password": "Alpha-Password-123", "new_password": "New-Secure-Password-456"},
+    )
+    assert pw_resp.status_code == 204
+    assert (
+        await anon_client.post(
+            "/api/v1/auth/login",
+            json={"email": "alice@alpha.ci", "password": "New-Secure-Password-456"},
+        )
+    ).status_code == 200
