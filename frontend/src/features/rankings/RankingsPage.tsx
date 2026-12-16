@@ -1,17 +1,16 @@
 import { PageShell } from "../../components/navigation/PageShell";
-import { Badge, Card } from "../../components/ui";
+import { Card } from "../../components/ui";
 
 export function RankingsPage() {
   return (
     <PageShell
-      title="Opportunity Rankings"
-      description="Explainable ranking of screened companies with category scores, strengths, weaknesses, and missing data flags."
-      actions={<Badge variant="accent">Phase 5</Badge>}
+      title="Classement des opportunités"
+      description="Hiérarchisation explicable des entreprises évaluées avec scores par pilier, points forts, limites et données manquantes."
     >
-      <Card title="Ranked Opportunities">
+      <Card title="Entreprises classées">
         <p class="text-sm text-text-muted">
-          Run a screening to generate explainable rankings across Financial, Operational, Strategic,
-          and Risk pillars.
+          Lancez un screening pour générer le classement détaillé sur les piliers Financier,
+          Opérationnel, Stratégique et Risque.
         </p>
       </Card>
     </PageShell>
@@ -21,12 +20,13 @@ export function RankingsPage() {
 export function RankingsComparePage() {
   return (
     <PageShell
-      title="Side-by-Side Comparison"
-      description="Compare two or three companies under the same investment thesis."
+      title="Comparaison côte à côte"
+      description="Comparez deux à trois entreprises selon une même thèse d'investissement."
     >
-      <Card title="Comparison Matrix">
+      <Card title="Matrice de comparaison">
         <p class="text-sm text-text-muted">
-          Select companies from Rankings to compare metrics and score contributions side by side.
+          Sélectionnez des entreprises depuis le classement pour comparer leurs ratios financiers et
+          leurs contributions au score.
         </p>
       </Card>
     </PageShell>

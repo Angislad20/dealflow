@@ -1,30 +1,29 @@
 import { PageShell } from "../../components/navigation/PageShell";
-import { Badge, Card } from "../../components/ui";
+import { Card } from "../../components/ui";
 
 export function ThesesPage() {
   return (
     <PageShell
-      title="Investment Theses"
-      description="Configure target geographies, priority sectors, financial criteria, and scoring weights."
-      actions={<Badge variant="accent">Phase 4</Badge>}
+      title="Thèses d'investissement"
+      description="Paramétrez les géographies cibles, secteurs prioritaires, critères financiers et pondérations du scoring."
     >
-      <Card title="Default Scoring Weights" subtitle="Editable per thesis">
+      <Card title="Pondérations par défaut" subtitle="Personnalisables pour chaque thèse">
         <dl class="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
           <div class="rounded-sm border border-border p-3">
-            <dt class="text-xs text-text-muted">Financial Performance</dt>
-            <dd class="mt-1 text-lg font-semibold tabular-nums">35%</dd>
+            <dt class="text-xs text-text-muted">Performance financière</dt>
+            <dd class="mt-1 text-lg font-semibold tabular-nums">35 %</dd>
           </div>
           <div class="rounded-sm border border-border p-3">
-            <dt class="text-xs text-text-muted">Operational Quality</dt>
-            <dd class="mt-1 text-lg font-semibold tabular-nums">20%</dd>
+            <dt class="text-xs text-text-muted">Qualité opérationnelle</dt>
+            <dd class="mt-1 text-lg font-semibold tabular-nums">20 %</dd>
           </div>
           <div class="rounded-sm border border-border p-3">
-            <dt class="text-xs text-text-muted">Strategic Fit</dt>
-            <dd class="mt-1 text-lg font-semibold tabular-nums">30%</dd>
+            <dt class="text-xs text-text-muted">Adéquation stratégique</dt>
+            <dd class="mt-1 text-lg font-semibold tabular-nums">30 %</dd>
           </div>
           <div class="rounded-sm border border-border p-3">
-            <dt class="text-xs text-text-muted">Risk Profile</dt>
-            <dd class="mt-1 text-lg font-semibold tabular-nums">15%</dd>
+            <dt class="text-xs text-text-muted">Profil de risque</dt>
+            <dd class="mt-1 text-lg font-semibold tabular-nums">15 %</dd>
           </div>
         </dl>
       </Card>
@@ -35,12 +34,12 @@ export function ThesesPage() {
 export function DataSourcesPage() {
   return (
     <PageShell
-      title="Data Sources"
-      description="Manage manual imports (CSV, Excel, PDF) and authorized public registries."
+      title="Sources de données"
+      description="Gestion des imports manuels (CSV, Excel, PDF) et des registres publics autorisés."
     >
-      <Card title="Connected Sources">
+      <Card title="Sources connectées">
         <p class="text-sm text-text-muted">
-          Data ingestion pipelines and provenance tracking will be configured in Phase 3.
+          Chaque donnée importée conserve sa provenance, sa date et son statut de validation.
         </p>
       </Card>
     </PageShell>
@@ -50,12 +49,12 @@ export function DataSourcesPage() {
 export function PreferencesPage() {
   return (
     <PageShell
-      title="Preferences"
-      description="Workspace display settings, currency defaults, and analyst preferences."
+      title="Préférences"
+      description="Paramètres d'affichage de l'espace de travail, devise par défaut et préférences analytiques."
     >
-      <Card title="Workspace Preferences">
+      <Card title="Apparence">
         <p class="text-sm text-text-muted">
-          Use the theme toggle in the top header to switch between Light and Dark themes.
+          Utilisez le bouton dans l'en-tête pour basculer entre le thème clair et le thème sombre.
         </p>
       </Card>
     </PageShell>

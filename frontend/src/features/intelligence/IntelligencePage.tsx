@@ -1,20 +1,19 @@
 import { PageShell } from "../../components/navigation/PageShell";
-import { Badge, Card } from "../../components/ui";
+import { Card } from "../../components/ui";
 
 export function IntelligencePage() {
   return (
     <PageShell
-      title="AI Intelligence"
-      description="Document extraction, qualitative business analysis, and source-grounded Investment Assistant."
-      actions={<Badge variant="accent">Phase 6</Badge>}
+      title="Intelligence IA"
+      description="Analyse documentaire, évaluation qualitative et assistant conversationnel adossé aux sources disponibles."
     >
       <Card
-        title="Qualitative Intelligence & Assistant"
-        subtitle="Grounded in available documents and company records"
+        title="Analyse qualitative & assistant d'investissement"
+        subtitle="Conclusions systématiquement reliées aux documents et données vérifiées"
       >
         <p class="text-sm text-text-muted">
-          LLM provider abstraction, document analysis, and conversational assistant will be
-          integrated in Phase 6.
+          Sélectionnez une entreprise ou importez un rapport annuel pour lancer une analyse
+          documentaire ou interroger l'assistant.
         </p>
       </Card>
     </PageShell>
