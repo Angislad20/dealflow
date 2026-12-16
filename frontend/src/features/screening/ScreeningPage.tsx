@@ -5,8 +5,9 @@ import { For, Show, createEffect, createSignal } from "solid-js";
 
 import { PageShell } from "../../components/navigation/PageShell";
 import { Badge, Button, Card, Input } from "../../components/ui";
+import { t } from "../../i18n/translations";
 import { listCompanies } from "../../services/companies";
-import { SECTOR_LABELS, formatCountry, formatMoney } from "../../services/format";
+import { formatCountry, formatMoney, formatSector } from "../../services/format";
 import { listScreenings, listTheses, runScreening } from "../../services/screenings";
 
 export function ScreeningPage() {
@@ -82,8 +83,8 @@ export function ScreeningPage() {
 
   return (
     <PageShell
-      title="Moteur de screening"
-      description="Sélectionnez une thèse d'investissement et un périmètre d'entreprises pour exécuter une évaluation déterministe et explicable."
+      title={t("scr.title")}
+      description={t("scr.subtitle")}
       actions={
         <>
           <A
@@ -91,14 +92,14 @@ export function ScreeningPage() {
             class="inline-flex h-8 items-center gap-1.5 rounded-sm border border-border-strong bg-surface px-3 text-xs font-medium text-text hover:bg-surface-subtle"
           >
             <Scale size={14} />
-            Thèses
+            {t("nav.theses")}
           </A>
           <A
             href="/screening/history"
             class="inline-flex h-8 items-center gap-1.5 rounded-sm border border-border-strong bg-surface px-3 text-xs font-medium text-text hover:bg-surface-subtle"
           >
             <History size={14} />
-            Historique
+            {t("scr.history")}
           </A>
         </>
       }
@@ -243,7 +244,7 @@ export function ScreeningPage() {
                               <span class="font-medium text-text">{company.name}</span>
                             </span>
                             <span class="text-text-muted">
-                              {formatCountry(company.country)} · {SECTOR_LABELS[company.sector]}
+                              {formatCountry(company.country)} · {formatSector(company.sector)}
                             </span>
                           </label>
                         );
@@ -256,7 +257,7 @@ export function ScreeningPage() {
               <div class="flex justify-end border-t border-border pt-4">
                 <Button type="submit" disabled={runMutation.isPending || !selectedThesisId()}>
                   <Play size={14} />
-                  {runMutation.isPending ? "Exécution en cours..." : "Lancer le screening"}
+                  {runMutation.isPending ? t("scr.running") : t("scr.launch")}
                 </Button>
               </div>
             </div>

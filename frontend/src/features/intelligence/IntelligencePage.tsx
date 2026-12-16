@@ -4,6 +4,7 @@ import { For, Show, createEffect, createSignal } from "solid-js";
 
 import { PageShell } from "../../components/navigation/PageShell";
 import { Badge, Button, Card, Input } from "../../components/ui";
+import { t } from "../../i18n/translations";
 import { listCompanies } from "../../services/companies";
 import {
   analyzeCompany,
@@ -12,6 +13,7 @@ import {
   type AIAnalysis,
   type SourceCitation,
 } from "../../services/intelligence";
+import { locale, type Locale } from "../../stores/preferences";
 
 interface ChatMessage {
   role: "user" | "assistant";
@@ -19,7 +21,25 @@ interface ChatMessage {
   citations?: SourceCitation[];
 }
 
-function getSuggestedQuestions(scope: "company" | "universe", companyName?: string): string[] {
+function getSuggestedQuestions(
+  scope: "company" | "universe",
+  lang: Locale,
+  companyName?: string,
+): string[] {
+  if (lang === "en") {
+    if (scope === "company" && companyName) {
+      return [
+        `What are the key strengths and risks of ${companyName}?`,
+        `How strong are ${companyName}'s EBITDA margin and leverage?`,
+        `Does ${companyName} show compelling PE investment signals?`,
+      ];
+    }
+    return [
+      "Which companies are the most profitable in Senegal?",
+      "Compare top opportunities in Côte d'Ivoire and Ghana.",
+      "Which companies carry the highest debt-to-EBITDA leverage?",
+    ];
+  }
   if (scope === "company" && companyName) {
     return [
       `Quels sont les points forts et risques clés de ${companyName} ?`,
@@ -83,6 +103,7 @@ export function IntelligencePage() {
         company_id: selectedCompanyId(),
         document_title: documentTitle().trim() || null,
         document_excerpt: documentExcerpt().trim() || null,
+        language: locale(),
       }),
     onSuccess: async (analysis) => {
       setLatestAnalysis(analysis);
@@ -101,6 +122,7 @@ export function IntelligencePage() {
       chatInvestmentAssistant({
         question: prompt,
         company_id: chatScope() === "company" && selectedCompanyId() ? selectedCompanyId() : null,
+        language: locale(),
       }),
     onSuccess: (response) => {
       setMessages((prev) => [
@@ -149,13 +171,10 @@ export function IntelligencePage() {
     }
   }
 
-  const suggestions = () => getSuggestedQuestions(chatScope(), selectedCompany()?.name);
+  const suggestions = () => getSuggestedQuestions(chatScope(), locale(), selectedCompany()?.name);
 
   return (
-    <PageShell
-      title="Intelligence IA"
-      description="Analyse qualitative, extraction documentaire et assistant d'investissement systématiquement reliés aux sources vérifiées."
-    >
+    <PageShell title={t("ai.title")} description={t("ai.subtitle")}>
       <div class="grid gap-6 xl:grid-cols-5">
         <div class="space-y-5 xl:col-span-3">
           <Card
@@ -218,7 +237,7 @@ export function IntelligencePage() {
               <div class="flex justify-end">
                 <Button type="submit" disabled={analyzeMutation.isPending || !selectedCompanyId()}>
                   <Sparkles size={14} />
-                  {analyzeMutation.isPending ? "Analyse en cours..." : "Lancer l'analyse"}
+                  {analyzeMutation.isPending ? t("ai.analyzing") : t("ai.analyzeBtn")}
                 </Button>
               </div>
             </form>
@@ -304,8 +323,8 @@ export function IntelligencePage() {
         </div>
 
         <Card
-          title="Assistant d'investissement"
-          subtitle="Interrogez un dossier précis ou l'ensemble de votre base d'entreprises"
+          title={t("ai.assistantTitle")}
+          subtitle={t("ai.assistantSub")}
           actions={
             <Show when={messages().length > 0}>
               <Button
@@ -315,10 +334,10 @@ export function IntelligencePage() {
                   setMessages([]);
                   setChatError(null);
                 }}
-                aria-label="Réinitialiser la conversation"
+                aria-label={t("ai.clear")}
               >
                 <RotateCcw size={13} />
-                Effacer
+                {t("ai.clear")}
               </Button>
             </Show>
           }
@@ -437,7 +456,7 @@ export function IntelligencePage() {
                   disabled={chatMutation.isPending || !question().trim()}
                 >
                   <Send size={13} />
-                  Envoyer
+                  {t("ai.send")}
                 </Button>
               </div>
             </form>

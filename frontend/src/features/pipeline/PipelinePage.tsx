@@ -4,7 +4,8 @@ import { For, Show, createSignal } from "solid-js";
 
 import { PageShell } from "../../components/navigation/PageShell";
 import { Badge, Button, Card } from "../../components/ui";
-import { SECTOR_LABELS, formatCountry } from "../../services/format";
+import { t } from "../../i18n/translations";
+import { formatCountry, formatDealStage, formatSector } from "../../services/format";
 import {
   DEAL_STAGES,
   listDeals,
@@ -54,12 +55,12 @@ export function PipelinePage() {
 
   return (
     <PageShell
-      title="Deal Pipeline"
-      description="Suivez vos opportunités d'investissement à travers les cinq étapes : glissez-déposez les cartes ou modifiez le statut manuellement."
+      title={t("pipe.title")}
+      description={t("pipe.subtitle")}
       actions={
         <Button size="sm" onClick={() => setAddOpen(true)}>
           <Plus size={14} />
-          Ajouter une opportunité
+          {t("pipe.add")}
         </Button>
       }
     >
@@ -104,7 +105,7 @@ export function PipelinePage() {
                 >
                   <header class="flex items-center justify-between border-b border-border px-3.5 py-2.5">
                     <h3 class="text-xs font-semibold tracking-wide text-text uppercase">
-                      {column.label}
+                      {formatDealStage(column.id)}
                     </h3>
                     <Badge variant={column.id === "rejected" ? "neutral" : "accent"}>
                       {items().length}
@@ -115,7 +116,9 @@ export function PipelinePage() {
                     <Show
                       when={items().length > 0}
                       fallback={
-                        <p class="px-1 py-4 text-center text-xs text-text-muted">Aucun dossier</p>
+                        <p class="px-1 py-4 text-center text-xs text-text-muted">
+                          {t("pipe.emptyCol")}
+                        </p>
                       }
                     >
                       <For each={items()}>
@@ -133,7 +136,7 @@ export function PipelinePage() {
                             <p class="text-sm font-semibold text-text">{deal.company_name}</p>
                             <p class="mt-0.5 text-xs text-text-muted">
                               {formatCountry(deal.company_country)} ·{" "}
-                              {SECTOR_LABELS[deal.company_sector]}
+                              {formatSector(deal.company_sector)}
                             </p>
 
                             <Show when={deal.owner_name}>

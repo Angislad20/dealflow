@@ -4,7 +4,8 @@ import { For, Show, createSignal } from "solid-js";
 
 import { PageShell } from "../../components/navigation/PageShell";
 import { Badge, Button, Card } from "../../components/ui";
-import { SECTOR_LABELS, formatMoney } from "../../services/format";
+import { t } from "../../i18n/translations";
+import { formatMoney, formatSector } from "../../services/format";
 import {
   deleteThesis,
   duplicateThesis,
@@ -49,12 +50,12 @@ export function ThesesPage() {
 
   return (
     <PageShell
-      title="Thèses d'investissement"
-      description="Définissez les critères géographiques, sectoriels, financiers et pondérations appliqués par le moteur de screening."
+      title={t("theses.title")}
+      description={t("theses.subtitle")}
       actions={
         <Button size="sm" onClick={openCreate}>
           <Plus size={14} />
-          Nouvelle thèse
+          {t("theses.new")}
         </Button>
       }
     >
@@ -126,7 +127,7 @@ export function ThesesPage() {
                           {(code) => <Badge variant="accent">{code}</Badge>}
                         </For>
                         <For each={thesis.target_sectors}>
-                          {(sec) => <Badge variant="neutral">{SECTOR_LABELS[sec]}</Badge>}
+                          {(sec) => <Badge variant="neutral">{formatSector(sec)}</Badge>}
                         </For>
                       </div>
 

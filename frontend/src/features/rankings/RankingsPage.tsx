@@ -5,13 +5,14 @@ import { For, Show, createSignal } from "solid-js";
 
 import { PageShell } from "../../components/navigation/PageShell";
 import { Badge, Button, Card, type BadgeVariant } from "../../components/ui";
+import { t } from "../../i18n/translations";
 import type { Sector } from "../../services/companies";
 import {
   COUNTRY_OPTIONS,
-  SECTOR_LABELS,
   SECTOR_OPTIONS,
   formatCountry,
   formatMoney,
+  formatSector,
 } from "../../services/format";
 import { createDeal } from "../../services/pipeline";
 import { getRankings, listScreenings } from "../../services/screenings";
@@ -93,12 +94,12 @@ export function RankingsPage() {
 
   return (
     <PageShell
-      title="Classement des opportunités"
-      description="Hiérarchisation explicable des entreprises évaluées. Sélectionnez 2 ou 3 entreprises pour les comparer côte à côte."
+      title={t("rank.title")}
+      description={t("rank.subtitle")}
       actions={
         <Button size="sm" disabled={selectedIds().length < 2} onClick={handleCompare}>
           <Columns2 size={14} />
-          Comparer ({selectedIds().length}/3)
+          {t("rank.compare")} ({selectedIds().length}/3)
         </Button>
       }
     >
@@ -273,7 +274,7 @@ export function RankingsPage() {
                                 {formatCountry(item.country_snapshot)}
                               </td>
                               <td class="px-3 py-3 text-text-muted">
-                                {SECTOR_LABELS[item.sector_snapshot]}
+                                {formatSector(item.sector_snapshot)}
                               </td>
                               <td class="px-3 py-3 text-right text-text tabular-nums">
                                 {formatMoney(
