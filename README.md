@@ -9,12 +9,13 @@ DEALFLOW est une plateforme d'analyse et de présélection d'opportunités d'inv
 ## Fonctionnalités principales
 
 - **Tableau de bord orienté action (`/dashboard`)** : KPIs en temps réel, opportunités prioritaires du dernier screening, alertes sur les données manquantes ou signalées, activité récente.
-- **Univers d'entreprises (`/companies`, `/companies/:id`)** : registre centralisé, filtres pays/secteur/recherche, ajout manuel, import CSV validé ligne par ligne, historique financier multi-exercices et fiche entreprise à 5 onglets (*Synthèse*, *Finances*, *Documents*, *Analyse IA*, *Historique de screening*).
+- **Univers d'entreprises (`/companies`, `/companies/:id`)** : registre centralisé, filtres PE avancés (pays, secteur, statut, devise, marge EBITDA, données incomplètes) et tri dynamique, ajout manuel, import Excel (`.xlsx`) & CSV avec modèle téléchargeable, historique financier multi-exercices avec graphiques **Apache ECharts**, upload & extraction de vrais rapports **PDF** (avec validation humaine avant enregistrement), et fiche entreprise à 5 onglets (*Synthèse*, *Finances*, *Documents*, *Analyse IA*, *Historique de screening*).
 - **Thèses d'investissement (`/settings/theses`)** : création, modification, duplication et suppression de thèses avec validation stricte des pondérations (somme = 100 %).
 - **Moteur de screening déterministe (`/screening`, `/screening/history`, `/screening/:id`)** : scoring explicable sur 4 piliers (*Performance financière*, *Qualité opérationnelle*, *Adéquation stratégique*, *Profil de risque*), snapshots immuables et traitement rigoureux des données manquantes (une donnée absente n'est jamais assimilée à zéro).
-- **Classements & comparaison côte à côte (`/rankings`, `/rankings/compare`)** : filtrage multi-critères et matrice comparative de 2 à 3 entreprises avec mise en évidence du leader sur chaque ratio.
-- **Intelligence IA (`/intelligence`)** : abstraction fournisseur LLM côté backend (compatible OpenAI / Groq / Mistral / OpenRouter, avec moteur sourcé de repli sans clé API), analyse qualitative & documentaire persistée et assistant conversationnel avec citations explicites.
+- **Classements, comparaison & exports (`/rankings`, `/rankings/compare`)** : filtrage multi-critères, export **Excel (`.xlsx`) / CSV**, matrice comparative de 2 à 3 entreprises avec graphique **Radar 4 piliers ECharts** et suivi direct vers le pipeline.
+- **Intelligence IA (`/intelligence`)** : abstraction fournisseur LLM côté backend (compatible Gemini / OpenAI / Groq / Mistral / OpenRouter, avec moteur sourcé de repli sans clé API), analyse qualitative & documentaire persistée et assistant conversationnel avec citations explicites.
 - **Deal Pipeline (`/pipeline`)** : suivi Kanban 5 étapes (*Identifiée*, *À examiner*, *Présélectionnée*, *En analyse approfondie*, *Rejetée*) avec glisser-déposer, responsable, notes, justification de rejet et historique chronologique.
+- **Préférences (`/settings/preferences`)** : multilingue complet **Français / Anglais** (interface + réponses IA), thème clair/sombre et devise d'affichage (`USD`, `EUR`, `XOF`, `GHS`) avec conversion homogène.
 
 ---
 
@@ -92,3 +93,15 @@ nix develop --command just check
 # Formatage automatique
 nix develop --command just fmt
 ```
+
+---
+
+## Déploiement production (Docker Compose)
+
+```bash
+cp .env.example .env
+# Renseigner les identifiants PostgreSQL et LLM_API_KEY dans .env
+docker compose -f compose.prod.yaml up --build -d
+```
+
+L'application complète (Nginx + SPA SolidJS + proxy `/api/v1` vers FastAPI + PostgreSQL 16 + migrations Alembic automatiques au démarrage) est servie sur `http://localhost:8080`.
