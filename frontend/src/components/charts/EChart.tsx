@@ -33,19 +33,19 @@ export function EChart(props: EChartProps) {
 
   onMount(() => {
     if (!container) return;
-    try {
-      instance = echarts.init(container);
-      instance.setOption(props.option, true);
+    if (typeof navigator !== "undefined" && /jsdom/i.test(navigator.userAgent)) {
+      return;
+    }
 
-      if (typeof ResizeObserver !== "undefined") {
-        const observer = new ResizeObserver(() => {
-          instance?.resize();
-        });
-        observer.observe(container);
-        onCleanup(() => observer.disconnect());
-      }
-    } catch {
-      // Canvas may not be fully supported in headless jsdom environments
+    instance = echarts.init(container);
+    instance.setOption(props.option, true);
+
+    if (typeof ResizeObserver !== "undefined") {
+      const observer = new ResizeObserver(() => {
+        instance?.resize();
+      });
+      observer.observe(container);
+      onCleanup(() => observer.disconnect());
     }
 
     onCleanup(() => {

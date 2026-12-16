@@ -8,6 +8,7 @@ export default defineConfig(({ mode }) => ({
     port: 5173,
   },
   build: {
+    chunkSizeWarningLimit: 600,
     rollupOptions: {
       output: {
         manualChunks: {
