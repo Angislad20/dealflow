@@ -11,6 +11,9 @@ importers:
       '@solidjs/router':
         specifier: ^0.15.0
         version: 0.15.4(solid-js@1.9.21)
+      '@tanstack/solid-query':
+        specifier: ^5.62.0
+        version: 5.108.7(solid-js@1.9.21)
       lucide-solid:
         specifier: ^0.468.0
         version: 0.468.0(solid-js@1.9.21)
@@ -668,6 +671,14 @@ packages:
     resolution: {integrity: sha512-BCNiY0a1ZjdOHVqw7kyb7U72BwfMF3dfUuN+tQsLWky/J5JOI/r7abibglXfygrZhVO/3u3V+E25kkKTeMkXaQ==}
     peerDependencies:
       vite: ^5.2.0 || ^6 || ^7 || ^8
+
+  '@tanstack/query-core@5.108.7':
+    resolution: {integrity: sha512-xtKF9iDnfshAv9PCytGLAjt7CmZASPhDLa+7CacrrvvAo4ZEMyIlYxM0hcXHsWjoMzbLuPlqcgungQibpaDsyA==}
+
+  '@tanstack/solid-query@5.108.7':
+    resolution: {integrity: sha512-g1Fz6holwuB8mNTNtqYsjCOs4/pQJSweLGvxNT+SQoxRkTCitrEX5uTwHfHkSpHgs6g66zZwlJdN0HjrBNYbVw==}
+    peerDependencies:
+      solid-js: ^1.6.0
 
   '@testing-library/dom@10.4.2':
     resolution: {integrity: sha512-yzr2S9HyAIdhz2/6qHgbs665Q7PKVcDF05vsOlHPxG1mo36gKVesdYVeDLnXgfjJ03CrKRk08knc6+E/9m8v2Q==}
@@ -2301,6 +2312,13 @@ snapshots:
       '@tailwindcss/oxide': 4.3.5
       tailwindcss: 4.3.5
       vite: 6.4.6(jiti@2.7.0)(lightningcss@1.33.0)
+
+  '@tanstack/query-core@5.108.7': {}
+
+  '@tanstack/solid-query@5.108.7(solid-js@1.9.21)':
+    dependencies:
+      '@tanstack/query-core': 5.108.7
+      solid-js: 1.9.21
 
   '@testing-library/dom@10.4.2':
     dependencies:
