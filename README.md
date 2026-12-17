@@ -1,74 +1,57 @@
 # DEALFLOW
 
-**Investment Screening & Opportunity Intelligence Platform**
+**Plateforme de screening et d'intelligence d'opportunités d'investissement en Private Equity.**
 
-DEALFLOW est une plateforme d'analyse et de présélection d'opportunités d'investissement en Private Equity (marchés initiaux : Côte d'Ivoire, Sénégal, Ghana ; 7 secteurs prioritaires). Elle combine un **moteur quantitatif déterministe en Python**, une **traçabilité complète de provenance des données** et une **couche d'intelligence artificielle sourcée**.
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/Angislad20/dealflow)](https://github.com/Angislad20/dealflow/releases)
+[![CI](https://github.com/Angislad20/dealflow/actions/workflows/ci.yml/badge.svg)](https://github.com/Angislad20/dealflow/actions/workflows/ci.yml)
 
----
-
-## Fonctionnalités principales
-
-- **Tableau de bord orienté action (`/dashboard`)** : KPIs en temps réel, opportunités prioritaires du dernier screening, alertes sur les données manquantes ou signalées, activité récente.
-- **Univers d'entreprises (`/companies`, `/companies/:id`)** : registre centralisé, filtres PE avancés (pays, secteur, statut, devise, marge EBITDA, données incomplètes) et tri dynamique, ajout manuel, import Excel (`.xlsx`) & CSV avec modèle téléchargeable, historique financier multi-exercices avec graphiques **Apache ECharts**, upload & extraction de vrais rapports **PDF** (avec validation humaine avant enregistrement), et fiche entreprise à 5 onglets (*Synthèse*, *Finances*, *Documents*, *Analyse IA*, *Historique de screening*).
-- **Thèses d'investissement (`/settings/theses`)** : création, modification, duplication et suppression de thèses avec validation stricte des pondérations (somme = 100 %).
-- **Moteur de screening déterministe (`/screening`, `/screening/history`, `/screening/:id`)** : scoring explicable sur 4 piliers (*Performance financière*, *Qualité opérationnelle*, *Adéquation stratégique*, *Profil de risque*), snapshots immuables et traitement rigoureux des données manquantes (une donnée absente n'est jamais assimilée à zéro).
-- **Classements, comparaison & exports (`/rankings`, `/rankings/compare`)** : filtrage multi-critères, export **Excel (`.xlsx`) / CSV**, matrice comparative de 2 à 3 entreprises avec graphique **Radar 4 piliers ECharts** et suivi direct vers le pipeline.
-- **Intelligence IA (`/intelligence`)** : abstraction fournisseur LLM côté backend (compatible Gemini / OpenAI / Groq / Mistral / OpenRouter, avec moteur sourcé de repli sans clé API), analyse qualitative & documentaire persistée et assistant conversationnel avec citations explicites.
-- **Deal Pipeline (`/pipeline`)** : suivi Kanban 5 étapes (*Identifiée*, *À examiner*, *Présélectionnée*, *En analyse approfondie*, *Rejetée*) avec glisser-déposer, responsable, notes, justification de rejet et historique chronologique.
-- **Préférences (`/settings/preferences`)** : multilingue complet **Français / Anglais** (interface + réponses IA), thème clair/sombre et devise d'affichage (`USD`, `EUR`, `XOF`, `GHS`) avec conversion homogène.
+DEALFLOW combine un **moteur de scoring déterministe en Python (`Decimal`)**, une **isolation multi-organisations stricte**, une **traçabilité complète des sources** et une **couche IA sourcée** (compatible OpenAI, Gemini, Anthropic ou fonctionnement hors ligne).
 
 ---
 
-## Stack technique
+## Fonctionnalités
 
-| Couche | Technologies |
+| Module | Ce qu'il fait |
 | --- | --- |
-| **Frontend** | SolidJS, TypeScript, Vite, Solid Router, Tailwind CSS v4, TanStack Query, Lucide, Vitest |
-| **Backend** | Python 3.12, FastAPI, SQLAlchemy 2 (async), Alembic, PostgreSQL 16, Pytest, Ruff, Mypy |
-| **Outillage & CI** | Nix Flake (`flake.nix`), Just (`justfile`), Docker Compose (`compose.yaml`), GitHub Actions |
+| **Tableau de bord** | KPIs en temps réel, opportunités prioritaires du dernier screening et alertes qualité. |
+| **Entreprises & Finances** | Registre centralisé, filtres PE avancés, import Excel/CSV, graphiques **ECharts** et provenance par donnée. |
+| **Documents PDF & OCR** | Upload de rapports PDF, détection des scans, **OCR Vision multi-fournisseurs** et validation humaine avant enregistrement. |
+| **Thèses & Screening** | Scoring explicable sur 4 piliers, snapshots immuables, gestion sans pénalité des données manquantes et **indice de fiabilité** (*Élevée / Moyenne / Faible*). |
+| **Classements & Comparaison** | Filtres (pays, secteur, score, fiabilité), export **Excel / CSV** et matrice comparative 2–3 entreprises avec **Radar 4 piliers**. |
+| **Deal Pipeline** | Kanban 5 étapes avec glisser-déposer, responsable, notes, motif de rejet et historique chronologique. |
+| **Intelligence IA** | Analyse qualitative et assistant conversationnel avec **citations inline `[S1]`, `[S2]`** et repli hors ligne sans clé API. |
+| **Sécurité & Paramètres** | Authentification **JWT**, rôles (`admin`, `partner`, `analyst`), **isolation stricte par `organization_id`**, interface **FR / EN** et devises live (`USD`, `EUR`, `XOF`, `GHS`). |
 
 ---
 
-## Démarrage rapide
+## Démarrage rapide (local)
 
-### Prérequis
-- [Nix](https://nixos.org/) (avec flakes activés)
-- Docker & Docker Compose
+**Prérequis** : [Nix](https://nixos.org/) (flakes activés) et Docker.
 
-### 1. Configuration locale
+### 1. Préparer l'environnement et la base
 
 ```bash
 cp .env.example .env
-```
-
-### 2. Installation des dépendances & base de données
-
-```bash
 nix develop --command sh -c 'just setup && just db-up && sleep 2 && just db-migrate && just db-seed'
 ```
 
-`just db-seed` injecte de manière idempotente un jeu de démonstration synthétique clairement identifié (**12 entreprises** en Côte d'Ivoire, au Sénégal et au Ghana sur les 7 secteurs prioritaires + **2 thèses d'investissement**).
+> `just db-seed` injecte un jeu de démonstration identifié (**12 entreprises** CI / SN / GH + **2 thèses**) ainsi qu'un compte démo :
+> **`demo@dealflow.local`** / **`dealflow-demo-2026`** (ou créez votre propre espace isolé depuis l'écran de connexion).
 
-### 3. Lancer l'application
-
-Terminal 1 (API FastAPI sur `http://localhost:8000`) :
+### 2. Lancer l'API et le frontend
 
 ```bash
+# Terminal 1 — API FastAPI (http://localhost:8000/api/v1/docs)
 nix develop --command just dev-backend
-```
 
-Terminal 2 (Frontend SolidJS sur `http://localhost:5173`) :
-
-```bash
+# Terminal 2 — Interface SolidJS (http://localhost:5173)
 nix develop --command just dev-frontend
 ```
 
-- **Interface web** : `http://localhost:5173`
-- **Documentation OpenAPI** : `http://localhost:8000/api/v1/docs`
+### 3. Activer un LLM en direct *(optionnel)*
 
-### 4. Activer un LLM en direct (optionnel)
-
-Renseignez dans `.env` côté backend :
+Renseignez votre fournisseur dans `.env` (OpenAI, Gemini, Anthropic, OpenRouter ou passerelle locale compatible OpenAI) :
 
 ```env
 LLM_PROVIDER=openai
@@ -77,37 +60,37 @@ LLM_MODEL=gpt-4o-mini
 LLM_BASE_URL=https://api.openai.com/v1
 ```
 
-Sans `LLM_API_KEY`, la plateforme bascule automatiquement sur le moteur de synthèse sourcé (`dealflow-grounded-v1`) afin de rester 100 % démontrable hors ligne.
+Sans `LLM_API_KEY`, la plateforme reste 100 % fonctionnelle grâce à son moteur de synthèse sourcé hors ligne.
 
 ---
 
-## Qualité & vérifications
+## Déploiement production (Docker)
 
-```bash
-# Lister toutes les commandes disponibles
-nix develop --command just
-
-# Vérification complète (Ruff, ESLint, Mypy, TypeScript, Pytest, Vitest)
-nix develop --command just check
-
-# Formatage automatique
-nix develop --command just fmt
-```
-
----
-
-## Déploiement production (Docker Compose)
+La production démarre sur une base propre (migrations Alembic automatiques, aucune donnée de démonstration injectée) :
 
 ```bash
 cp .env.example .env
-# Renseigner les identifiants PostgreSQL et LLM_API_KEY dans .env
+# Définir POSTGRES_PASSWORD et JWT_SECRET_KEY (openssl rand -hex 32)
 docker compose -f compose.prod.yaml up --build -d
 ```
 
-L'application complète (Nginx + SPA SolidJS + proxy `/api/v1` vers FastAPI + PostgreSQL 16 + migrations Alembic automatiques au démarrage) est servie sur `http://localhost:8080`.
+L'application est servie sur `http://localhost:8080`.
+
+---
+
+## Stack & Qualité
+
+- **Frontend** : SolidJS, TypeScript, Vite, Tailwind CSS v4, TanStack Query, Apache ECharts, Vitest
+- **Backend** : Python 3.12, FastAPI, SQLAlchemy 2 (async), Alembic, PostgreSQL 16, Pytest, Ruff, Mypy
+- **Outillage** : Nix Flake, Just, Docker Compose, GitHub Actions (CI + Releases + GHCR)
+
+```bash
+nix develop --command just check   # Ruff, ESLint, Mypy, TypeScript, Pytest, Vitest
+nix develop --command just fmt     # Formatage automatique backend & frontend
+```
 
 ---
 
 ## Licence
 
-Distribué sous licence **Apache 2.0** — Copyright © 2026 **Christ KOFFI**. Voir le fichier [LICENSE](LICENSE) pour plus de détails.
+Distribué sous licence **Apache 2.0** — Copyright © 2026 **Christ KOFFI**. Voir [LICENSE](LICENSE).
